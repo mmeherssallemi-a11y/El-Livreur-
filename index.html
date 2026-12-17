@@ -90,6 +90,7 @@ body.seller{--card:#fff;--ink:#14213d;--mute:#5d6680;--line:#dde1ec;--brand:#142
 .acts>button{flex:1}details{margin-top:8px}details input{width:100%;margin:6px 0}
 .tabs{overflow-x:auto}.tabs button{flex:1 0 62px}
 .tabs button{position:relative}.tabs button[data-n]:not([data-n=''])::after{content:attr(data-n);position:absolute;top:0;left:6px;background:#e5383b;color:#fff;border-radius:99px;font-size:.68rem;font-weight:800;min-width:18px;line-height:18px}
+.bell.chatb{left:70px}.bell[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -657,16 +658,18 @@ setInterval(checkIdle,30e3);
 addEventListener('visibilitychange',checkIdle);
 if(expired)store.set('liv:active',null);
 document.querySelector('header').append(bellBtn);document.body.append(sheet);
+const chatBtn=el('button',{className:'bell chatb',textContent:'💬',ariaLabel:'الرسائل',hidden:true,onclick:()=>{if(admin)page='me';else sPage='chat';render();scrollTo(0,0)}});
+document.querySelector('header').append(chatBtn);
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
   if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.map(x=>x.data());badges()},()=>{});
 }
 function stopChats(){for(const k in msgSubs){msgSubs[k]();delete msgSubs[k];delete msgs[k]}for(const id in keys)delete keys[id]}
 function unread(k){
-  const list=msgs[k]||[],mine=admin?'a':'s';
-  if(!document.hidden&&chatKey===k&&(admin?page==='me':sPage==='chat'))store.set('liv:read:'+k,Math.max(0,...list.map(m=>m.at)));
-  const seen=store.get('liv:read:'+k)||0;
-  return list.filter(m=>m.from!==mine&&m.at>seen).length;
+  const mine=admin?'a':'s',other=(msgs[k]||[]).filter(m=>m.from!==mine),rk='liv:read:'+mine+':'+k;
+  if(!document.hidden&&chatKey===k&&(admin?page==='me':sPage==='chat'))store.set(rk,Math.max(0,...other.map(m=>m.at)));
+  const seen=store.get(rk)||0;
+  return other.filter(m=>m.at>seen).length;
 }
 function badges(){
   let total=0;
@@ -674,6 +677,7 @@ function badges(){
     const o=[...aSel.options].find(o=>o.value===x.id);if(o)o.textContent=x.name+(n?' 🔴 '+n:'')}
   else if(session&&session.role!=='driver')total=unread(session.key);
   const b=document.getElementById(admin?'tab-me':'tab-chat');if(b)b.dataset.n=total||'';
+  chatBtn.hidden=!(admin||(session&&session.role!=='driver'));chatBtn.dataset.n=total||'';
 }
 async function watchSellers(){
   for(const x of sellers)if(x.pin){const k=await keyOf(x.name,x.pin);keys[x.id]=k;if(admin)watchChat(k)}
