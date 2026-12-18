@@ -224,6 +224,13 @@ main:has(.msg-wrap)>h2{margin:0 0 6px}
 .ct .av{width:28px;height:28px;border-radius:50%;font-size:.8rem}.cn{font-size:.82rem;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cb{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 6px;margin-inline-start:6px;border-radius:99px;background:linear-gradient(135deg,#ff5a5f,#e5383b);color:#fff;font-size:.66rem;font-weight:700;line-height:1}
 .msg-wrap .chat{overflow-y:auto;overscroll-behavior:contain}
+
+html:has(.msg-wrap),body:has(.msg-wrap){overflow:hidden;height:100%}
+main:has(.msg-wrap){display:block;height:auto;overflow:visible;padding-bottom:0}
+.msg-wrap{display:flex;flex-direction:column;gap:8px;overflow:hidden;flex:none;height:calc(100dvh - 190px);margin:0;padding:10px}
+.msg-wrap>*{flex:none}
+.msg-wrap>.chat{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+.chat .msg{overflow-wrap:anywhere}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -899,7 +906,14 @@ function unread(k){
   const seen=store.get(rk)||0;
   return other.filter(m=>m.at>seen).length;
 }
+function fitChat(){
+  const w=document.querySelector('.msg-wrap');if(!w)return;
+  scrollTo(0,0);const t=document.querySelector('.tabs');
+  w.style.height=Math.max(260,innerHeight-w.getBoundingClientRect().top-(t?t.offsetHeight:56)-14)+'px';
+}
+addEventListener('resize',fitChat);
 function badges(){
+  fitChat();
   document.querySelectorAll('.tabs button:not([data-d])').forEach(b=>{const m=b.textContent.trim().match(/^(\S+)\s+(.+)$/);if(m){b.replaceChildren(Object.assign(document.createElement('i'),{textContent:m[1]}),Object.assign(document.createElement('span'),{textContent:m[2]}));b.dataset.d=1}});
   let total=0;
   if(admin)for(const [id,nm] of [...sellers.map(x=>[x.id,x.name]),...drivers.map(d=>['d:'+d.id,'🛵 '+d.name])]){const k=keys[id],n=k?unread(k):0;total+=n;
