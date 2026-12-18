@@ -218,6 +218,12 @@ main:has(.msg-wrap)>h2{margin:0 0 6px}
 .logrow{padding:9px 2px;border-bottom:1px solid var(--line)}.logrow:last-child{border:0}.logrow b{display:block;font-size:.86rem;font-weight:600}.logrow small{display:block;color:var(--mute);font-size:.72rem;margin-top:2px}
 .big2{font-size:1.5rem;font-weight:700;margin:2px 0}
 .ei{max-width:1.5em;max-height:1.5em;flex:none}button .ei,.acts .ei{width:1.15em!important;height:1.15em!important}
+.contacts{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.contacts::-webkit-scrollbar{display:none}
+.ct{flex:none;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 5px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px}
+.ct.on{border-color:var(--sun2);background:color-mix(in srgb,var(--sun2) 16%,var(--card))}
+.ct .av{width:28px;height:28px;border-radius:50%;font-size:.8rem}.cn{font-size:.82rem;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 6px;margin-inline-start:6px;border-radius:99px;background:linear-gradient(135deg,#ff5a5f,#e5383b);color:#fff;font-size:.66rem;font-weight:700;line-height:1}
+.msg-wrap .chat{overflow-y:auto;overscroll-behavior:contain}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -848,7 +854,7 @@ const accountPage=()=>el('div',{className:'form'},el('h2',{textContent:'👤 ح�
 const aSel=el('select'),aText=el('textarea',{placeholder:'ردّك',rows:2});
 aSel.onchange=async()=>{const x=sellers.find(v=>v.id===aSel.value)||drivers.find(v=>'d:'+v.id===aSel.value);openChat(x&&x.pin?await keyOf(x.name,x.pin):null)};
 const adminPage=()=>{const cur=aSel.value;aSel.replaceChildren(new Option('اختر البائع أو الموزع',''),...sellers.map(x=>new Option(x.name,x.id)),...drivers.map(d=>new Option('🛵 '+d.name,'d:'+d.id)));aSel.value=cur;
-  return[el('h2',{textContent:'💬 الرسائل'}),el('div',{className:'form msg-wrap'},aSel,chatBox,aText,el('div',{className:'acts'},send('أرسل الرد',async()=>{if(chatKey&&aText.value.trim())try{await say(chatKey,'a',aText.value.trim());aText.value=''}catch(e){fail()}}),el('button',{textContent:'تسجيل الخروج',onclick:()=>{openChat(null);signOut(auth)}})))]};
+  return[el('h2',{textContent:'💬 الرسائل'}),el('div',{className:'form msg-wrap'},contactsBox,chatBox,aText,el('div',{className:'acts'},send('أرسل الرد',async()=>{if(chatKey&&aText.value.trim())try{await say(chatKey,'a',aText.value.trim());aText.value=''}catch(e){fail()}}),el('button',{textContent:'تسجيل الخروج',onclick:()=>{openChat(null);signOut(auth)}})))]};
 function render(){
   drawBell();
   queueMicrotask(badges);
@@ -900,6 +906,7 @@ function badges(){
     const o=[...aSel.options].find(o=>o.value===id);if(o)o.textContent=nm+(n?' 🔴 '+n:'')}
   else if(session)total=unread(session.key);
   const b=document.getElementById(admin?'tab-me':'tab-chat');if(b)b.dataset.n=total||'';
+  if(admin)renderContacts();
 }
 async function watchSellers(){
   for(const x of sellers)if(x.pin){const k=await keyOf(x.name,x.pin);keys[x.id]=k;if(admin)watchChat(k)}
@@ -921,6 +928,16 @@ function iconize(n){
 }
 new MutationObserver(ms=>ms.forEach(m=>{m.addedNodes.forEach(iconize);if(m.type==='characterData')iconize(m.target)})).observe(document.body,{childList:true,subtree:true,characterData:true});
 setTimeout(()=>iconize(document.body),0);
+const contactsBox=el('div',{className:'contacts-wrap'});let chatGroup='s';
+function renderContacts(){
+  const un=k=>k?unread(k):0,S=sellers.map(x=>({id:x.id,name:x.name,n:un(keys[x.id])})),D=drivers.map(d=>({id:'d:'+d.id,name:d.name,n:un(keys['d:'+d.id])}));
+  if(aSel.value.startsWith('d:'))chatGroup='d';
+  const list=chatGroup==='d'?D:S,tot=a=>a.reduce((t,x)=>t+x.n,0);
+  const seg=(g,t,a)=>el('button',{className:chatGroup===g?'main':'',onclick:()=>{chatGroup=g;renderContacts()}},t,...(tot(a)?[el('i',{className:'cb',textContent:tot(a)})]:[]));
+  contactsBox.replaceChildren(el('div',{className:'sub'},seg('s','البائعون',S),seg('d','الموزعون',D)),
+    el('div',{className:'contacts'},...(list.length?list.map(x=>el('button',{className:'ct'+(aSel.value===x.id?' on':''),onclick:()=>{aSel.value=x.id;aSel.onchange();renderContacts()}},el('span',{className:'av',textContent:(x.name||'?')[0]}),el('span',{className:'cn',textContent:x.name}),...(x.n?[el('i',{className:'cb',textContent:x.n})]:[]))):[el('small',{textContent:'لا توجد جهات بعد.'})])));
+}
+new MutationObserver(()=>{chatBox.scrollTop=chatBox.scrollHeight}).observe(chatBox,{childList:true});
 const saved=store.get('liv:login');
 if(saved&&saved.key)watch(saved.name,saved.key);
 render();
