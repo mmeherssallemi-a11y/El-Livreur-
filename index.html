@@ -140,6 +140,7 @@ header{padding:10px 18px 0;border-radius:0 0 22px 22px}header h1{font-size:1.2re
 .tile i{width:32px;height:32px;font-size:1rem;border-radius:11px}
 .tile.tap{cursor:pointer}.tile.sel{outline:2px solid var(--sun2);outline-offset:-2px}
 .persel{min-height:36px;margin:6px 0;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:.85rem;padding:2px 12px}.persel option{color:#14213d}
+.sub{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -185,10 +186,10 @@ const money=n=>(+n||0).toFixed(3)+' د.ت';
 const fail=()=>alertBox.textContent='لم يتم الحفظ. تحقق من الاتصال وحاول مرة أخرى.';
 const alertBox=el('p',{className:'s2'});
 
-function summary(list){
+function summary(list,hide4){
   const all=el('button',{onclick:()=>{filter=-1;render()}},el('b',{textContent:list.length}),'كل الطلبات');
   all.setAttribute('aria-pressed',filter<0);
-  return el('div',{className:'chips'},all,...ORDER.map(i=>{
+  return el('div',{className:'chips'},all,...ORDER.filter(i=>!(hide4&&i===4)).map(i=>{
     const s=ST[i],b=el('button',{className:'s'+i},el('b',{textContent:list.filter(p=>kind(p)===i).length}),s);
     b.setAttribute('aria-pressed',filter===i);
     b.onclick=()=>{filter=filter===i?-1:i;render()};return b}));
@@ -226,6 +227,16 @@ function card(p,edit){
     c.append(el('div',{className:'acts'},el('button',{textContent:'تعديل',onclick:()=>c.replaceChildren(parcelForm(p))}),del));
   }
   return c;
+}
+let arcS='',arcD='';
+const arcBox=el('div'),arcSel=el('select',{onchange:()=>{arcS=arcSel.value;renderOwner()}}),arcDrv=el('select',{onchange:()=>{arcD=arcDrv.value;renderOwner()}});
+function renderArchive(opts){
+  arcSel.replaceChildren(new Option('كل البائعين',''),...opts());arcSel.value=arcS;
+  arcDrv.replaceChildren(new Option('كل الموزعين',''),...drivers.map(d=>new Option(d.name,d.id)));arcDrv.value=arcD;
+  const l=parcels.filter(p=>kind(p)===4&&(!arcS||p.seller===arcS)&&(!arcD||p.driver===arcD)).sort((a,b)=>(b.doneAt||b.at)-(a.doneAt||a.at));
+  arcBox.replaceChildren(el('div',{className:'sub'},arcSel,arcDrv),
+    el('div',{className:'panel'},el('strong',{textContent:l.length+' طرد موصَل ومُسدّد'}),el('small',{style:'display:block',textContent:'ثمن الطرود: '+money(l.reduce((t,p)=>t+(+p.price||0),0))+' · التوصيل: '+money(l.reduce((t,p)=>t+(+p.fee||0),0))})),
+    ...(l.length?l.map(p=>{const d=drivers.find(x=>x.id===p.driver),c=card(p,true);if(d)c.append(el('small',{textContent:'🛵 الموزع: '+d.name}));return c}):[el('p',{className:'note',textContent:'لا توجد طرود موصَلة بعد.'})]));
 }
 const find=el('input',{type:'search',placeholder:'🔎 ابحث بالزبون أو الهاتف أو البضاعة',oninput:()=>renderOwner()});
 function parcelForm(p){
@@ -442,7 +453,7 @@ function ownerShell(){
   const body={
     sellers:[el('h2',{textContent:'بائع جديد'}),el('div',{className:'form'},sName,sCompany,sPhone,el('label',{},'لوجو البائع',sLogo),btn('سجّل البائع',addSeller)),
       el('h2',{textContent:'البائعون'}),sellerList],
-    track:page!=='track'?[]:[subTabs([['list','📋 متابعة الطرود'],['add','➕ طرد جديد']],trackSub,k=>trackSub=k),...(trackSub==='add'?[el('h2',{textContent:'طرد جديد'}),el('div',{className:'form'},pSel,pItem,pPay,pPrice,pClient,pAddr,pDelegation,feeRow(pFee),pPhone,el('label',{},'صورة المنتج',pImg),btn('أضف الطرد',addParcel),okMsg)]:[find,fSel,head,list])],
+    track:page!=='track'?[]:[subTabs([['list','📋 المتابعة'],['done','✅ الموصَلة'],['add','➕ طرد جديد']],trackSub,k=>trackSub=k),...(trackSub==='add'?[el('h2',{textContent:'طرد جديد'}),el('div',{className:'form'},pSel,pItem,pPay,pPrice,pClient,pAddr,pDelegation,feeRow(pFee),pPhone,el('label',{},'صورة المنتج',pImg),btn('أضف الطرد',addParcel),okMsg)]:trackSub==='done'?[arcBox]:[find,fSel,head,list])],
     home:[homeBox],
     stats:page!=='stats'?[]:[subTabs([['stats','📊 الإحصائيات'],['reports','🧾 التقارير']],statSub,k=>statSub=k),...(statSub==='stats'?[el('button',{textContent:'⬇️ تصدير Excel (CSV)',onclick:exportCSV}),statBox]:reportsPage())],
     drivers:page==='drivers'?driversPage():[],
@@ -455,8 +466,8 @@ function renderOwner(){
   const chosen=pSel.value,opts=()=>sellers.map(s=>new Option(s.name,s.id));
   pSel.replaceChildren(new Option('اختر البائع',''),...opts());pSel.value=chosen;
   fSel.replaceChildren(new Option('كل البائعين',''),...opts());fSel.value=seller;
-  const shown=parcels.filter(p=>!seller||p.seller===seller);
-  head.replaceChildren(summary(shown));list.replaceChildren(...listOf(shown,true));
+  const shown=parcels.filter(p=>kind(p)!==4&&(!seller||p.seller===seller));
+  head.replaceChildren(summary(shown,true));list.replaceChildren(...listOf(shown,true));renderArchive(opts);
   sellerList.replaceChildren(...sellers.map(s=>{
     const due=parcels.filter(p=>p.seller===s.id&&p.status===1).reduce((t,p)=>t+p.price,0);
     const out=el('div',{className:'code',dir:'rtl',hidden:true});out.style.whiteSpace='pre-wrap';
