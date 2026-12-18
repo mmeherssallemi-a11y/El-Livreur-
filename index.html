@@ -217,6 +217,7 @@ main:has(.msg-wrap){display:flex;flex-direction:column;height:calc(100dvh - 58px
 main:has(.msg-wrap)>h2{margin:0 0 6px}
 .logrow{padding:9px 2px;border-bottom:1px solid var(--line)}.logrow:last-child{border:0}.logrow b{display:block;font-size:.86rem;font-weight:600}.logrow small{display:block;color:var(--mute);font-size:.72rem;margin-top:2px}
 .big2{font-size:1.5rem;font-weight:700;margin:2px 0}
+.ei{max-width:1.5em;max-height:1.5em;flex:none}button .ei,.acts .ei{width:1.15em!important;height:1.15em!important}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -593,6 +594,7 @@ function owes(id){
   return{a:sumOf(del,'cash')-sumOf(ds,'a'),b:sumOf(del,'fee')-sumOf(ds,'b'),ds};
 }
 async function addDeposit(d,a,b,note){
+  const o=owes(d.id);if(a>o.a+.0005||b>o.b+.0005)throw new Error('over');
   const id=uidNew(),rec={driver:d.id,a,b,note,at:Date.now()};
   await db.doc('deposits/'+id).set(rec);
   const deps=[...deposits.filter(x=>x.driver===d.id),rec].sort((x,y)=>x.at-y.at).map(x=>({a:x.a,b:x.b,at:x.at,note:x.note||''}));
@@ -600,9 +602,24 @@ async function addDeposit(d,a,b,note){
   log('استلم من الموزع '+d.name+': '+money(a)+' ثمن طرود + '+money(b)+' توصيل');
 }
 function depositForm(d){
-  const o=owes(d.id),fa=el('input',{type:'number',step:'0.001',value:Math.max(0,o.a)}),fb=el('input',{type:'number',step:'0.001',value:Math.max(0,o.b)}),nt=el('input',{placeholder:'ملاحظة (اختياري)'}),m=el('p',{className:'note'});
-  openModal('استلام مبلغ من '+d.name,[el('div',{className:'form'},el('label',{},'ثمن الطرود (للبائعين)',fa),el('label',{},'معلوم التوصيل (للشركة)',fb),nt,m,
-    el('button',{className:'main',textContent:'✅ تأكيد الاستلام',onclick:async e=>{const a=+fa.value||0,b=+fb.value||0;if(a<=0&&b<=0)return m.textContent='أدخل مبلغًا.';e.target.disabled=true;try{await addDeposit(d,a,b,nt.value.trim());closeModal()}catch(x){m.textContent='لم يتم الحفظ.';e.target.disabled=false}}}))]);
+  const o=owes(d.id),ma=Math.max(0,o.a),mb=Math.max(0,o.b);
+  if(ma<=0&&mb<=0)return openModal('استلام مبلغ من '+d.name,[el('p',{className:'note',textContent:'لا توجد مبالغ مستحقة على هذا الموزع حاليًا.'})]);
+  const fa=el('input',{type:'number',step:'0.001',min:'0',max:ma,value:ma,disabled:ma<=0}),fb=el('input',{type:'number',step:'0.001',min:'0',max:mb,value:mb,disabled:mb<=0}),nt=el('input',{placeholder:'ملاحظة (اختياري)'}),m=el('p',{className:'s2'});
+  openModal('استلام مبلغ من '+d.name,[el('div',{className:'form'},el('label',{},'ثمن الطرود (للبائعين) — المستحق: '+money(ma),fa),el('label',{},'معلوم التوصيل (للشركة) — المستحق: '+money(mb),fb),nt,m,
+    el('button',{className:'main',textContent:'✅ تأكيد الاستلام',onclick:async e=>{const a=+fa.value||0,b=+fb.value||0;
+      if(a<0||b<0||(a<=0&&b<=0))return m.textContent='أدخل مبلغًا صحيحًا.';
+      if(a>ma+.0005||b>mb+.0005)return m.textContent='لا يمكن استلام أكثر من المبلغ المستحق على الموزع.';
+      e.target.disabled=true;try{await addDeposit(d,a,b,nt.value.trim());closeModal()}catch(x){m.textContent='لم يتم الحفظ.';e.target.disabled=false}}}))]);
+}
+async function removeDeposit(d,x){
+  await db.doc('deposits/'+x.id).delete();
+  const deps=deposits.filter(y=>y.driver===d.id&&y.id!==x.id).sort((p,q)=>p.at-q.at).map(y=>({a:y.a,b:y.b,at:y.at,note:y.note||''}));
+  await db.doc('views/'+await keyOf(d.name,d.pin)+'/items/ledger').set({role:'driver',type:'ledger',deps});
+  log('حذف إيداعًا للموزع '+d.name+' بقيمة '+money(x.a)+' + '+money(x.b));
+}
+function depRowAdmin(d,x){
+  let sure=false;const del=el('button',{className:'s2',textContent:'حذف',onclick:async()=>{if(!sure){sure=true;del.textContent='تأكيد الحذف';return}try{await removeDeposit(d,x);closeModal()}catch(e){del.textContent='تعذّر'}}});
+  return el('div',{className:'logrow'},depRow(x),del);
 }
 const depRow=x=>el('div',{className:'logrow'},el('b',{textContent:money(x.a)+' ثمن طرود · '+money(x.b)+' توصيل'}),el('small',{textContent:new Date(x.at).toLocaleString('fr-TN')+(x.note?' · '+x.note:'')+' · ✅ مصادق عليه'}));
 function reportsPage(){
@@ -671,7 +688,7 @@ function driversPage(){
       return el('div',{className:'row seller'},el('div',{className:'who'},el('div',{className:'av',textContent:(d.name||'?')[0]}),el('div',{className:'nm'},el('strong',{textContent:d.name}),el('small',{textContent:d.phone||''})),...(tel?[el('a',{className:'ic',href:'tel:'+tel,textContent:'📞'}),el('button',{className:'ic',textContent:'💬',onclick:()=>{page='me';render();aSel.value='d:'+d.id;aSel.onchange()}})]:[])),
         el('div',{className:'minis'},st(open.length,'قيد التوصيل'),st(done.length,'موصَلة'),st((end?Math.round(done.length*100/end):0)+'%','نجاح'),st(money(Math.max(0,o.a)),'ثمن طرود عليه')),
         el('small',{textContent:'معلوم التوصيل عليه (حصة الشركة): '+money(Math.max(0,o.b))}),
-        el('div',{className:'acts'},el('button',{className:'main',textContent:'💵 استلام مبلغ',onclick:()=>depositForm(d)}),el('button',{textContent:'📜 الإيداعات ('+o.ds.length+')',onclick:()=>openModal('إيداعات '+d.name,o.ds.length?o.ds.map(depRow):[el('p',{className:'note',textContent:'لا توجد إيداعات بعد.'})])}),el('span',{},'رمز الدخول: ',el('strong',{className:'code',textContent:d.pin})),del))})];
+        el('div',{className:'acts'},el('button',{className:'main',textContent:'💵 استلام مبلغ',onclick:()=>depositForm(d)}),el('button',{textContent:'📜 الإيداعات ('+o.ds.length+')',onclick:()=>openModal('إيداعات '+d.name,o.ds.length?o.ds.map(x=>depRowAdmin(d,x)):[el('p',{className:'note',textContent:'لا توجد إيداعات بعد.'})])}),el('span',{},'رمز الدخول: ',el('strong',{className:'code',textContent:d.pin})),del))})];
 }
 function exportCSV(){
   const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
