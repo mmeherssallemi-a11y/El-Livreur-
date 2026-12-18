@@ -132,6 +132,14 @@ header h1{font-weight:800;font-size:1.55rem}
 @keyframes pop{from{transform:scale(0)}}
 .sheet{border-radius:24px;border:1px solid var(--line)}.note-item.new{background:color-mix(in srgb,var(--sun2) 14%,transparent);border-radius:12px}
 .msg{border-radius:18px;border-color:transparent;background:var(--bg)}.msg.a{background:linear-gradient(135deg,var(--sun2),#fb8500)}
+
+header{padding:10px 18px 0;border-radius:0 0 22px 22px}header h1{font-size:1.2rem;line-height:1.3}header p{font-size:.78rem;line-height:1.2}
+.road{height:24px;margin-top:2px}.road span{font-size:1.1rem;bottom:4px}.road::after{bottom:5px;height:2px}
+.bell{width:36px;height:36px;font-size:1rem;top:10px;left:14px}
+.tabs button{height:50px}.tabs button i{font-size:1.05rem}.tabs button span{font-size:.64rem}
+.tile i{width:32px;height:32px;font-size:1rem;border-radius:11px}
+.tile.tap{cursor:pointer}.tile.sel{outline:2px solid var(--sun2);outline-offset:-2px}
+.persel{min-height:36px;margin:6px 0;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:.85rem;padding:2px 12px}.persel option{color:#14213d}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -386,6 +394,7 @@ function subTabs(items,current,set){
 }
 const statBox=el('div');
 let statSeller='';
+let statPeriod='month';
 function renderStats(){
   const COL={3:'#8a99a8',0:'#e0911a',1:'#7b61d9',4:'#2fa66a',2:'#d64b43',5:'#e88fa0'};
   const sum=l=>l.reduce((t,p)=>t+p.price,0),by=(l,...k)=>l.filter(p=>k.includes(kind(p))),pct=(a,b)=>b?Math.round(a*100/b):0;
@@ -398,7 +407,11 @@ function renderStats(){
   pick.value=statSeller;
   const l=parcels.filter(p=>!statSeller||p.seller===statSeller);
   const done=by(l,1,4),paid=by(l,4),lost=by(l,2,5),rate=pct(done.length,done.length+lost.length);
-  const hero=box('',box('hero',box('',txt('','💰 دخل الشركة من التوصيل'),txt('big',money(fees(done)))),box('',txt('mid',money(fees(by(l,3,0)))),txt('','متوقع من الطرود قيد التنفيذ'))),
+  const nw=new Date(),PER={day:new Date(nw.getFullYear(),nw.getMonth(),nw.getDate()),week:new Date(nw.getFullYear(),nw.getMonth(),nw.getDate()-6),month:new Date(nw.getFullYear(),nw.getMonth(),1),'6m':new Date(nw.getFullYear(),nw.getMonth()-5,1),year:new Date(nw.getFullYear(),nw.getMonth()-11,1)};
+  const perSel=el('select',{className:'persel',onchange:()=>{statPeriod=perSel.value;renderStats()}},...[['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['6m','آخر 6 أشهر'],['year','آخر سنة']].map(([v,t])=>new Option(t,v)));
+  perSel.value=statPeriod;
+  const doneIn=done.filter(p=>(p.doneAt||p.at)>=PER[statPeriod].getTime());
+  const hero=box('',box('hero',box('',txt('','💰 دخل الشركة من التوصيل'),perSel,txt('big',money(fees(doneIn)))),box('',txt('mid',money(fees(by(l,3,0)))),txt('','متوقع من الطرود قيد التنفيذ'))),
     box('panel second',box('bhead',txt('','🎯 نسبة نجاح التوصيل'),txt('mid',rate+'%')),box('track',css(box(''),'width:'+rate+'%;background:'+COL[4])),txt('note','قيمة الطرود الموصَلة: '+money(sum(done)))));
   const kpi=(n,t)=>box('kpi',el('b',{textContent:n}),t);
   let at=0;
@@ -543,16 +556,19 @@ function exportCSV(){
   el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'})),download:'parcels.csv'}).click();
 }
 const homeBox=el('div');
-const tile=(icon,n,t)=>el('div',{className:'tile'},el('i',{textContent:icon}),el('b',{textContent:n}),el('span',{textContent:t}));
+const tile=(icon,n,t,f,on)=>el('div',{className:'tile'+(f?' tap':'')+(on?' sel':''),onclick:f},el('i',{textContent:icon}),el('b',{textContent:n}),el('span',{textContent:t}));
 const today=t=>new Date(t).toDateString()===new Date().toDateString();
 const go=k=>{page=k;render();scrollTo(0,0)};
+let homeSel='';
+const TILES=[['wait','⏳','في الانتظار',a=>a.filter(p=>p.status===3)],['way','🚚','في الطريق',a=>a.filter(p=>p.status===0)],['done','✅','وصلت اليوم',a=>a.filter(p=>p.status===1&&today(p.doneAt))],
+  ['free','🛵','دون موزع',a=>a.filter(p=>p.status===3&&!p.driver)],['cash','💵','كاش قيد التحصيل',a=>a.filter(p=>p.status===0||p.status===3)],['dues','💰','مستحقات البائعين',a=>a.filter(p=>p.status===1&&!p.paid)]];
 function renderHome(){
   const done=parcels.filter(p=>p.status===1&&today(p.doneAt)),wait=parcels.filter(p=>reports[p.id]&&reports[p.id].dstatus!==p.status),free=parcels.filter(p=>p.status===3&&!p.driver);
   const total=(l,f)=>money(l.reduce((t,p)=>t+(+p[f]||0),0));
   homeBox.replaceChildren(
     el('div',{className:'hero'},el('div',{},el('div',{textContent:'دخل التوصيل اليوم'}),el('div',{className:'big',textContent:total(done,'fee')})),el('button',{textContent:'➕ طرد جديد',onclick:()=>{trackSub='add';go('track')}})),
-    el('div',{className:'tiles'},tile('⏳',parcels.filter(p=>p.status===3).length,'في الانتظار'),tile('🚚',parcels.filter(p=>p.status===0).length,'في الطريق'),tile('✅',done.length,'وصلت اليوم'),
-      tile('🛵',free.length,'دون موزع'),tile('💵',total(parcels.filter(p=>p.status===0||p.status===3),'cash'),'كاش قيد التحصيل'),tile('💰',total(parcels.filter(p=>p.status===1&&!p.paid),'price'),'مستحقات البائعين')),
+    el('div',{className:'tiles'},...TILES.map(([k,i,t,f])=>tile(i,k==='cash'?total(f(parcels),'cash'):k==='dues'?total(f(parcels),'price'):f(parcels).length,t,()=>{homeSel=homeSel===k?'':k;renderHome()},homeSel===k))),
+    ...(homeSel?(()=>{const [,,t,f]=TILES.find(x=>x[0]===homeSel),l=f(parcels);return [el('h2',{textContent:t+' ('+l.length+')'}),...(l.length?l.map(p=>card(p)):[el('p',{className:'note',textContent:'لا توجد طرود.'})])]})():[]),
     el('h2',{textContent:'تحتاج إلى تأكيدك ('+wait.length+')'}),...(wait.length?wait.map(p=>card(p,true)):[el('p',{className:'note',textContent:'كل شيء محيّن 👌'})]));
 }
 let dTab='todo';
