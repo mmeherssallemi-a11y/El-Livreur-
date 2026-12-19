@@ -252,7 +252,7 @@ import {getFirestore,doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,on
 const fb=initializeApp({apiKey:"AIzaSyCp7ZbWSUjsX5WP37T80pYpaOSpstdQqDo",authDomain:"livreur-c049b.firebaseapp.com",projectId:"livreur-c049b",storageBucket:"livreur-c049b.firebasestorage.app",messagingSenderId:"781888937807",appId:"1:781888937807:web:956d783d1f2ac48fefef3a"});
 const auth=getAuth(fb),fs=getFirestore(fb),ADMIN_UID='DWyHCC0qPQWFr9hV06G1nJBS6d53';
 const shim={
-  doc:p=>{const r=doc(fs,p);return{set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r)}},
+  doc:p=>{const r=doc(fs,p);return{set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),onSnapshot:(f,e)=>onSnapshot(r,f,e)}},
   collection:p=>{const r=collection(fs,p);return{get:()=>getDocs(r),onSnapshot:(f,e)=>onSnapshot(r,f,e)}}
 };
 const DELEGATIONS={
@@ -1021,9 +1021,9 @@ function recalc(){
   }
 }
 function watchOv(items){
-  for(const p of items)if(!(p.id in ovSubs)&&(p.status===0||p.status===3))ovSubs[p.id]=db.doc('upd/'+p.id).onSnapshot(d=>{
-    if(d.exists)ovDocs[p.id]=d.data();else delete ovDocs[p.id];
-    if(session){session.items=session.items.map(withOv);render()}},()=>{});
+  try{for(const p of items)if(!(p.id in ovSubs)&&(p.status===0||p.status===3))ovSubs[p.id]=db.doc('upd/'+p.id).onSnapshot(d=>{
+    if(d.exists())ovDocs[p.id]=d.data();else delete ovDocs[p.id];
+    if(session){session.items=session.items.map(withOv);render()}},()=>{})}catch(e){}
 }
 const applied=new Set();
 function autoApply(id,v){
