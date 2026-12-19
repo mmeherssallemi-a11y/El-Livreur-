@@ -250,6 +250,7 @@ main:has(.msg-wrap){display:block;height:auto;overflow:visible;padding-bottom:0}
 .chips button.s0,.chips button.s1,.chips button.s2,.chips button.s3,.chips button.s4,.chips button.s5,.chips button.s6{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 35%,transparent)}
 select.status{font-weight:700;border-color:currentColor}
 .ctchip{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;font-size:.68rem;font-weight:700;line-height:1.6;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+#alertbox:not(:empty){position:fixed;top:72px;inset-inline:12px;z-index:60;max-width:560px;margin:auto;background:#ef476f;color:#fff;padding:12px 16px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.4);font-weight:600;text-align:center}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -265,7 +266,7 @@ import {getFirestore,doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,on
 const fb=initializeApp({apiKey:"AIzaSyCp7ZbWSUjsX5WP37T80pYpaOSpstdQqDo",authDomain:"livreur-c049b.firebaseapp.com",projectId:"livreur-c049b",storageBucket:"livreur-c049b.firebasestorage.app",messagingSenderId:"781888937807",appId:"1:781888937807:web:956d783d1f2ac48fefef3a"});
 const auth=getAuth(fb),fs=getFirestore(fb),ADMIN_UID='DWyHCC0qPQWFr9hV06G1nJBS6d53';
 const shim={
-  doc:p=>{const r=doc(fs,p);return{set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),onSnapshot:(f,e)=>onSnapshot(r,f,e)}},
+  doc:p=>{const r=doc(fs,p),cl=d=>JSON.parse(JSON.stringify(d));return{set:d=>setDoc(r,cl(d)),update:d=>updateDoc(r,cl(d)),delete:()=>deleteDoc(r),onSnapshot:(f,e)=>onSnapshot(r,f,e)}},
   collection:p=>{const r=collection(fs,p);return{get:()=>getDocs(r),onSnapshot:(f,e)=>onSnapshot(r,f,e)}}
 };
 const DELEGATIONS={
@@ -292,8 +293,9 @@ const ST=['في الطريق','تم توصيله ولم يتم خلاص البا
 let db,owner,preview=false,sellers=[],parcels=[],filter=-1,seller='';
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const money=n=>(+n||0).toFixed(3)+' د.ت';
-const fail=()=>alertBox.textContent='لم يتم الحفظ. تحقق من الاتصال وحاول مرة أخرى.';
-const alertBox=el('p',{className:'s2'});
+const fail=e=>{console.warn(e);alertBox.textContent='لم يتم الحفظ. تحقق من الاتصال وحاول مرة أخرى.'+(e&&e.code?' ('+e.code+')':'')};
+const alertBox=el('p',{className:'s2',id:'alertbox'});
+let alertT;new MutationObserver(()=>{clearTimeout(alertT);if(alertBox.textContent)alertT=setTimeout(()=>alertBox.textContent='',6000)}).observe(alertBox,{childList:true,characterData:true,subtree:true});
 
 function summary(list,hide4){
   const all=el('button',{onclick:()=>{filter=-1;render()}},el('b',{textContent:list.length}),'كل الطلبات');
@@ -403,13 +405,13 @@ async function givePin(s){
     if(s.code)await db.doc('views/'+s.code).delete();
   }catch(e){fail()}
 }
-async function save(p){
+async function save(p,quiet){
   const o=parcels.find(x=>x.id===p.id);
   if((p.status===1||p.status===2)&&o?.status!==p.status)p={...p,doneAt:p.doneAt&&o?.status===p.status?p.doneAt:Date.now()};
   p={...p,sat:Date.now(),...(p.driver&&!p.dsec?{dsec:tok()}:{})};
   const {id,...data}=p;
   try{await db.doc('parcels/'+id).set(data);alertBox.textContent='';
-    const s=sellers.find(x=>x.id===p.seller);if(s&&s.pin)await put(s,p);await sync(p,o);log((!o?'أضاف':kind(o)!==kind(p)?'غيّر الحالة إلى '+ST[kind(p)]:'عدّل')+' الطرد '+(p.code||p.item));return true}catch(e){fail()}
+    const s=sellers.find(x=>x.id===p.seller);if(s&&s.pin)await put(s,p);await sync(p,o);log((!o?'أضاف':kind(o)!==kind(p)?'غيّر الحالة إلى '+ST[kind(p)]:'عدّل')+' الطرد '+(p.code||p.item));return true}catch(e){if(quiet)console.warn(e);else fail(e);return false}
 }
 
 /* واجهة صاحب التوصيل: النماذج تُبنى مرة واحدة حتى لا يضيع ما تكتبه */
@@ -1038,7 +1040,7 @@ let reconSig='',reconBusy=false,depsLoaded=false;
 async function allocCol(driverId,extra=0,skipId=null){
   let pool=sumOf(deposits.filter(x=>x.driver===driverId&&x.id!==skipId),'a')+extra+1e-9;
   const list=parcels.filter(p=>p.driver===driverId&&p.status===1&&+p.cash>0).sort((a,b)=>(a.doneAt||a.at)-(b.doneAt||b.at));
-  for(const p of list){const ok=pool>=+p.cash-.0005;if(ok)pool-=+p.cash;if(!!p.col!==ok)await save({...p,col:ok})}
+  for(const p of list){const ok=pool>=+p.cash-.0005;if(ok)pool-=+p.cash;if(!!p.col!==ok)await save({...p,col:ok},true)}
 }
 const CT=['لم يتصل بالزبون','تعذّر الاتصال بالزبون','تم الاتصال والزبون موافق على التوصيل','تم الاتصال وتأجيل التوصيل ليوم آخر'];
 const ovDocs={},ovSubs={};let rawParcels=[];
@@ -1052,10 +1054,10 @@ function recalc(){
     if(sig!==reconSig){reconSig=sig;reconBusy=true;drivers.reduce((pr,d)=>pr.then(()=>allocCol(d.id)),Promise.resolve()).catch(()=>{reconSig=''}).finally(()=>{reconBusy=false})}
   }
   for(const p of parcels){
-    if(p.driver&&!p.dsec&&!applied.has('m'+p.id)){applied.add('m'+p.id);save(p)}
+    if(p.driver&&!p.dsec&&!applied.has('m'+p.id)){applied.add('m'+p.id);save(p,true)}
     const o=ovDocs[p.id],raw=rawParcels.find(x=>x.id===p.id);
     if(o&&raw&&o.at>(raw.sat||0)&&!applied.has(p.id+':'+o.at)){applied.add(p.id+':'+o.at);notify('admin',[{id:p.id+':'+o.at}],()=>'n',()=>'🛵 '+(drivers.find(d=>d.id===p.driver)?.name||'الموزع')+' حدّث '+(p.code||p.item)+': '+ST[kind(p)]+(p.status===3||p.status===0?' · '+CT[p.contact||0]:''),true,'track');
-      save(p).then(ok=>{if(ok){db.doc('upd/'+p.id).delete().catch(()=>{});log('الموزع حدّث '+(p.code||p.item)+': '+ST[p.status]+' · '+CT[p.contact||0])}else applied.delete(p.id+':'+o.at)})}
+      save(p,true).then(ok=>{if(ok){db.doc('upd/'+p.id).delete().catch(()=>{});log('الموزع حدّث '+(p.code||p.item)+': '+ST[p.status]+' · '+CT[p.contact||0])}else applied.delete(p.id+':'+o.at)})}
   }
 }
 function watchOv(items){
