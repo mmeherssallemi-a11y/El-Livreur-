@@ -270,6 +270,7 @@ input,select,textarea{background:color-mix(in srgb,var(--card) 92%,var(--violet)
 .bell{background:rgba(255,255,255,.18)}
 body{min-height:calc(100dvh + 2px)}
 #app p,.form p{white-space:pre-line}
+.bell.chatb{left:54px}.bell[hidden]{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -535,7 +536,7 @@ function report(s){
     '\nمجموع ما تم توصيله: '+money(mine.filter(p=>p.status===1).reduce((t,p)=>t+p.price,0));
 }
 let page='home';
-const PAGES={home:'🏠 الرئيسية',track:'🚚 الطرود',sellers:'🏪 البائعون',drivers:'🛵 الموزعون',stats:'📊 التقارير',me:'💬 الرسائل'};
+const PAGES={home:'🏠 الرئيسية',track:'🚚 الطرود',sellers:'🏪 البائعون',drivers:'🛵 الموزعون',stats:'📊 التقارير'};
 let trackSub='list',statSub='stats',sellerSub='list',driverSub='list';
 function subTabs(items,current,set){
   return el('div',{className:'sub'},...items.map(([k,t])=>el('button',{textContent:t,className:current===k?'main':'',onclick:()=>{set(k);render()}})));
@@ -874,7 +875,7 @@ function renderDriver(){
   const l=session.items,open=l.filter(p=>p.status===0||p.status===3),done=l.filter(p=>p.status===1&&today(p.doneAt)),cash=a=>money(a.reduce((t,p)=>t+(+p.cash||0)+(+p.fee||0)-(+p.dfee||0),0));
   const pct=Math.round(done.length*100/((done.length+open.length)||1));
   const bar=el('div',{className:'track'},el('div'));bar.firstChild.style.cssText='background:#fca311;width:'+pct+'%';
-  const nav=el('nav',{className:'tabs'},...[['home','🏠 الرئيسية'],['todo','🚚 مهامي'],['done','✅ المنجزة'],['money','💰 مالي'],['chat','💬 الرسائل'],['me','👤 حسابي']].map(([k,t])=>el('button',{textContent:t,className:dTab===k?'main':'',onclick:()=>{dTab=k;render();scrollTo(0,0)}})));
+  const nav=el('nav',{className:'tabs'},...[['home','🏠 الرئيسية'],['todo','🚚 مهامي'],['done','✅ المنجزة'],['money','💰 مالي'],['me','👤 حسابي']].map(([k,t])=>el('button',{textContent:t,className:dTab===k?'main':'',onclick:()=>{dTab=k;render();scrollTo(0,0)}})));
   const out=el('button',{textContent:'تسجيل الخروج',onclick:()=>{leave();render()}});
   app.replaceChildren(el('div',{className:'hero'},el('div',{},el('div',{textContent:'مرحبا '+session.name+' 👋'}),el('div',{className:'big',textContent:done.length+' / '+(done.length+open.length)}),el('div',{textContent:'إنجاز اليوم '+pct+'%'})),bar),
     el('div',{className:'tiles'},tile('📦',open.length,'للتوصيل'),tile('💵',cash(open),'للتحصيل (بضاعة + حصة الشركة)'),tile('👛',cash(done),'حصّلت اليوم (بضاعة + حصة الشركة)')),
@@ -915,7 +916,7 @@ function watch(name,key){
   },()=>lMsg.textContent='تعذّر الدخول. حاول مرة أخرى.');
 }
 function leave(){saved=null;for(const k in ovSubs){ovSubs[k]();delete ovSubs[k]}for(const k in ovDocs)delete ovDocs[k];reqSub&&reqSub();reqSub=null;myReqs=[];openChat(null);stopChats();store.set('liv:login',null);notes=[];msg.value=wName.value=alert_.textContent='';sPage='home';if(stop)stop();stop=session=null;lPin.value=lMsg.textContent='';filter=-1}
-const sTabs=()=>el('nav',{className:'tabs'},...[['home','🏠 الرئيسية'],['orders','🚚 الطرود'],['stats','📊 إحصائياتي'],['chat','💬 مراسلة'],['me','👤 حسابي']].map(([k,t])=>el('button',{id:'tab-'+k,textContent:t,className:sPage===k?'main':'',onclick:()=>{sPage=k;filter=-1;render();scrollTo(0,0)}})));
+const sTabs=()=>el('nav',{className:'tabs'},...[['home','🏠 الرئيسية'],['orders','🚚 الطرود'],['stats','📊 إحصائياتي'],['me','👤 حسابي']].map(([k,t])=>el('button',{id:'tab-'+k,textContent:t,className:sPage===k?'main':'',onclick:()=>{sPage=k;filter=-1;render();scrollTo(0,0)}})));
 let sPage='home',admin=false,sSub='list',reqSub=null,myReqs=[];
 function ensureReqs(){
   if(reqSub||!session)return;
@@ -1049,7 +1050,8 @@ function checkIdle(){
 setInterval(checkIdle,30e3);
 addEventListener('visibilitychange',checkIdle);
 if(expired)store.set('liv:active',null);
-document.querySelector('header').append(bellBtn);document.body.append(sheet);
+const chatTop=el('button',{id:'chatTop',className:'bell chatb',ariaLabel:'الرسائل',textContent:'💬',hidden:true,onclick:()=>{if(admin)page='me';else if(session&&session.role==='driver')dTab='chat';else sPage='chat';render();scrollTo(0,0)}});
+document.querySelector('header').append(bellBtn,chatTop);document.body.append(sheet);
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
   if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.map(x=>x.data());badges()},()=>{});
@@ -1144,6 +1146,7 @@ function badges(){
     const o=[...aSel.options].find(o=>o.value===id);if(o)o.textContent=nm+(n?' 🔴 '+n:'')}
   else if(session)total=unread(session.key);
   const b=document.getElementById(admin?'tab-me':'tab-chat');if(b)b.dataset.n=total||'';
+  chatTop.hidden=!(admin||session);chatTop.dataset.n=total||'';
   if(admin)renderContacts();
 }
 async function watchSellers(){
