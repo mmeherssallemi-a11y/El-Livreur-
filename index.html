@@ -1033,7 +1033,7 @@ const KC={0:'#4cc9f0',2:'#ef476f',3:'#8d99ae',4:'#52b788',5:'#b56576',6:'#8b7bff
 const stCol=p=>{const k=kind(p);return k===1?(atAdmin(p)?'#2ec4b6':'#ff9f1c'):KC[k]||'#8d99ae'};
 const atAdmin=p=>!!p.col||!(+p.cash>0)||!p.driver;
 const lab=p=>{const k=kind(p);return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
-let reconDone=false,depsLoaded=false;
+let reconSig='',reconBusy=false,depsLoaded=false;
 async function allocCol(driverId,extra=0,skipId=null){
   let pool=sumOf(deposits.filter(x=>x.driver===driverId&&x.id!==skipId),'a')+extra+1e-9;
   const list=parcels.filter(p=>p.driver===driverId&&p.status===1&&+p.cash>0).sort((a,b)=>(a.doneAt||a.at)-(b.doneAt||b.at));
@@ -1046,7 +1046,10 @@ async function sha(t){return [...new Uint8Array(await crypto.subtle.digest('SHA-
 const withOv=p=>{const o=ovDocs[p.id];return o&&o.at>(p.sat||0)?{...p,status:o.status,reason:o.reason||p.reason||'',contact:o.contact||0,cnote:o.cnote||'',doneAt:(o.status===1||o.status===2)&&o.status!==p.status?o.at:p.doneAt}:p};
 function recalc(){
   parcels=rawParcels.map(withOv);renderOwner();
-  if(!reconDone&&depsLoaded&&drivers.length){reconDone=true;drivers.reduce((pr,d)=>pr.then(()=>allocCol(d.id)),Promise.resolve()).catch(()=>{})}
+  if(depsLoaded&&drivers.length&&!reconBusy){
+    const sig=JSON.stringify([drivers.map(d=>d.id),deposits.map(x=>x.id+':'+x.driver+':'+x.a),parcels.filter(p=>p.driver&&p.status===1&&+p.cash>0).map(p=>p.id+':'+p.cash+':'+(p.doneAt||p.at))]);
+    if(sig!==reconSig){reconSig=sig;reconBusy=true;drivers.reduce((pr,d)=>pr.then(()=>allocCol(d.id)),Promise.resolve()).catch(()=>{reconSig=''}).finally(()=>{reconBusy=false})}
+  }
   for(const p of parcels){
     if(p.driver&&!p.dsec&&!applied.has('m'+p.id)){applied.add('m'+p.id);save(p)}
     const o=ovDocs[p.id],raw=rawParcels.find(x=>x.id===p.id);
@@ -1145,7 +1148,7 @@ onAuthStateChanged(auth,u=>{
   admin=owner=!!u&&u.uid===ADMIN_UID;
   if(admin){
     leave();
-    subs=[db.collection('sellers').onSnapshot(q=>{sellers=docs(q);renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&statSub==='reports')render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q);listen();render();watchSellers()},err)];
+    subs=[db.collection('sellers').onSnapshot(q=>{sellers=docs(q);renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&statSub==='reports')render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q);listen();render();watchSellers();recalc()},err)];
   }
   render();
 });
