@@ -249,6 +249,7 @@ main:has(.msg-wrap){display:block;height:auto;overflow:visible;padding-bottom:0}
 .chips button{color:inherit}
 .chips button.s0,.chips button.s1,.chips button.s2,.chips button.s3,.chips button.s4,.chips button.s5,.chips button.s6{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 35%,transparent)}
 select.status{font-weight:700;border-color:currentColor}
+.ctchip{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:99px;font-size:.68rem;font-weight:700;line-height:1.6;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -312,7 +313,7 @@ function route(p){
 function card(p,edit){
   const k=kind(p);
   return el('div',{className:'row compact s'+k,style:'--c:'+stCol(p),onclick:()=>showParcel(p.id)},
-    el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:'',(p.status===0||p.status===3)?CT[p.contact||0]:''].filter(Boolean).join(' · ')})),
+    el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:''].filter(Boolean).join(' · ')}),...((p.status===0||p.status===3)?[el('span',{className:'ctchip',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')})]:[])),
     el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)})));
 }
 function fullCard(p,edit){
