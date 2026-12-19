@@ -882,12 +882,12 @@ async function enter(){
 function watch(name,key){
   if(stop)stop();
   stop=db.collection('views/'+key+'/items').onSnapshot(s=>{
-    if(s.empty){if(!s.metadata.fromCache){store.set('liv:login',null);session=null;lMsg.textContent='الاسم أو الكود غير صحيح.';render()}return}
+    if(s.empty){if(!s.metadata.fromCache){store.set('liv:login',null);saved=null;session=null;lMsg.textContent='الاسم أو الكود غير صحيح.';render()}return}
     session={key,name,role:s.docs.find(x=>x.id==='ok')?.data().role,logo:(s.docs.find(x=>x.id==='ok')?.data()||{}).logo,items:s.docs.map(x=>({id:x.id,...x.data()})).filter(p=>!p.marker&&p.id!=='ledger').map(withOv),ledger:s.docs.find(x=>x.id==='ledger')?.data()};lMsg.textContent='';watchOv(session.items);watchChat(key);if(session.role==='driver')notify(key,session.items,p=>'n',p=>'📦 طرد جديد لك: '+p.item+' · '+p.delegation,true,'todo');
     else notify(key,session.items,p=>''+kind(p),p=>p.item+': '+ST[kind(p)],false,'orders');store.set('liv:login',{name,key});render();
   },()=>lMsg.textContent='تعذّر الدخول. حاول مرة أخرى.');
 }
-function leave(){for(const k in ovSubs){ovSubs[k]();delete ovSubs[k]}for(const k in ovDocs)delete ovDocs[k];reqSub&&reqSub();reqSub=null;myReqs=[];openChat(null);stopChats();store.set('liv:login',null);notes=[];msg.value=wName.value=alert_.textContent='';sPage='home';if(stop)stop();stop=session=null;lPin.value=lMsg.textContent='';filter=-1}
+function leave(){saved=null;for(const k in ovSubs){ovSubs[k]();delete ovSubs[k]}for(const k in ovDocs)delete ovDocs[k];reqSub&&reqSub();reqSub=null;myReqs=[];openChat(null);stopChats();store.set('liv:login',null);notes=[];msg.value=wName.value=alert_.textContent='';sPage='home';if(stop)stop();stop=session=null;lPin.value=lMsg.textContent='';filter=-1}
 const sTabs=()=>el('nav',{className:'tabs'},...[['home','🏠 الرئيسية'],['orders','🚚 الطرود'],['stats','📊 إحصائياتي'],['chat','💬 مراسلة'],['me','👤 حسابي']].map(([k,t])=>el('button',{id:'tab-'+k,textContent:t,className:sPage===k?'main':'',onclick:()=>{sPage=k;filter=-1;render();scrollTo(0,0)}})));
 let sPage='home',admin=false,sSub='list',reqSub=null,myReqs=[];
 function ensureReqs(){
@@ -1140,7 +1140,7 @@ function renderContacts(){
     el('div',{className:'contacts'},...(list.length?list.map(x=>el('button',{dir:'auto',className:'ct'+(aSel.value===x.id?' on':''),onclick:()=>{aSel.value=x.id;aSel.onchange();renderContacts()}},el('span',{className:'av',textContent:(x.name||'?')[0]}),el('span',{className:'cn',textContent:x.name}),...(x.n?[el('i',{className:'cb',textContent:x.n})]:[]))):[el('small',{textContent:'لا توجد جهات بعد.'})])));
 }
 new MutationObserver(()=>{chatBox.scrollTop=chatBox.scrollHeight}).observe(chatBox,{childList:true});
-const saved=store.get('liv:login');
+let saved=store.get('liv:login');
 if(saved&&saved.key)watch(saved.name,saved.key);
 render();
 onAuthStateChanged(auth,u=>{
