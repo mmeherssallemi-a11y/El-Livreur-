@@ -277,7 +277,7 @@ body{min-height:calc(100dvh + 2px)}
 .ptbl{width:100%;border-collapse:collapse;font-size:12px}.ptbl th,.ptbl td{border:1px solid #999;padding:4px 6px;text-align:right}
 .label{width:300px;max-width:100%;border:2px solid #111;border-radius:12px;padding:12px;text-align:center;font-size:13px;line-height:1.5;margin:auto;background:#fff;color:#111}
 .label .qr svg{width:130px;height:130px}.label .lc{font-weight:800;letter-spacing:1px}.label .lm{font-weight:800;font-size:16px;margin-top:4px}
-.spark{display:flex;align-items:flex-end;gap:6px;height:64px;margin:10px 0 4px}.spark i{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#ffb703,#fb8500)}
+.spark{display:flex;align-items:flex-end;gap:6px;height:110px;margin:12px 0 6px}.spark>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}.spark i{width:100%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:.85rem;color:#14213d;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#ffd166,#fb8500)}.spark small{font-size:.62rem;color:var(--mute)}
 .mbody video{max-height:50vh}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -346,7 +346,7 @@ function card(p,edit){
   const k=kind(p);
   return el('div',{className:'row compact s'+k,style:'--c:'+stCol(p),onclick:()=>showParcel(p.id)},
     el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:''].filter(Boolean).join(' · ')}),...((p.status===0||p.status===3)?[el('span',{className:'ctchip',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')})]:[])),
-    el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)})));
+    ...((!admin&&session&&session.role==='driver')?[el('div',{className:'r'},el('b',{textContent:money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'من الزبون'}),el('span',{className:'pill',textContent:lab(p)}))]:[el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)}))]));
 }
 function fullCard(p,edit){
   const s=sellers.find(x=>x.id===p.seller);
@@ -879,7 +879,7 @@ const ctInfo=p=>(p.status===0||p.status===3)?el('div',{className:'ctinfo',style:
 function task(p){
   const tel=p.phone.replace(/\D/g,''),why=el('input',{placeholder:'سبب التعذر'}),open=p.status===0||p.status===3;
   return el('div',{className:'row s'+p.status},el('div',{className:'top'},el('strong',{textContent:p.client}),el('span',{className:'pill',textContent:ST[p.status]})),
-    el('div',{textContent:'📍 '+p.delegation+'، '+p.address}),el('small',{textContent:'📦 '+p.item+' · '+p.code}),el('div',{className:'cash',textContent:'للتحصيل: '+money(p.cash)}),route(p),
+    el('div',{textContent:'📍 '+p.delegation+'، '+p.address}),el('small',{textContent:'📦 '+p.item+' · '+p.code}),el('div',{className:'cash',textContent:'تأخذ من الزبون: '+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'بضاعة '+money(p.cash)+' + توصيل '+money(p.fee)}),route(p),
     ...(!open?[]:[el('div',{className:'quick'},link('📞 اتصال','tel:'+tel),link('🗺️ الخريطة','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.delegation+', '+p.address+', تونس'))),
       ...(p.dstatus!==undefined&&p.dstatus!==p.status?[el('small',{textContent:'⏳ في انتظار تأكيد الإدارة: '+ST[p.dstatus]})]:[]),
       contactCtl(p),el('div',{className:'acts'},el('button',{textContent:'🚚 انطلقت',onclick:()=>sendReport(p,0)}),el('button',{className:'main',textContent:'✅ تم التوصيل',onclick:()=>confirm('تأكيد التوصيل؟')&&sendReport(p,1)})),
@@ -1283,8 +1283,9 @@ qClient.addEventListener('change',()=>{const p=custMap.get(qClient.value);if(!p)
 const dStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 function earnPanel(it){
   const day=n=>{const a=dStart(Date.now())-n*864e5;return it.filter(p=>p.status===1&&(p.doneAt||p.at)>=a&&(p.doneAt||p.at)<a+864e5)},days=[6,5,4,3,2,1,0].map(day),today=days[6],week=days.flat(),mx=Math.max(1,...days.map(x=>x.length));
-  const sp=el('div',{className:'spark'},...days.map(x=>{const b=el('i');b.style.height=Math.max(6,x.length*100/mx)+'%';b.title=x.length;return b}));
-  return el('div',{className:'panel'},el('h2',{textContent:'💰 أرباحي'}),el('div',{className:'minis'},mini(money(sumOf(today,'dfee')),'حصتي اليوم'),mini(money(sumOf(week,'dfee')),'حصتي 7 أيام'),mini(today.length,'موصَلة اليوم'),mini(week.length,'موصَلة 7 أيام')),sp,el('small',{textContent:'عدد التوصيلات في آخر 7 أيام'}));
+  const sp=el('div',{className:'spark'},...days.map((x,i)=>{const b=el('i',{textContent:x.length});b.style.height=Math.max(24,x.length*100/mx)+'%';
+    const d=new Date(Date.now()-(6-i)*864e5);return el('div',{},b,el('small',{textContent:d.toLocaleDateString('ar-TN',{weekday:'short'})}))}));
+  return el('div',{className:'panel'},el('h2',{textContent:'💰 أرباحي'}),el('div',{className:'minis'},mini(money(sumOf(today,'dfee')),'حصتي اليوم'),mini(money(sumOf(week,'dfee')),'حصتي 7 أيام'),mini(today.length,'موصَلة اليوم'),mini(week.length,'موصَلة 7 أيام')),sp,el('small',{textContent:'عدد الطرود الموصَلة في كل يوم من آخر 7 أيام'}));
 }
 const grpTasks=l=>{const m={};l.forEach(p=>{const k=p.delegation||p.address||'غير محددة';(m[k]=m[k]||[]).push(p)});return Object.entries(m).flatMap(([k,a])=>[el('h2',{textContent:'📍 '+k+' ('+a.length+')'}),...a.map(p=>card(p,false))])};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
