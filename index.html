@@ -305,6 +305,12 @@ body{min-height:calc(100dvh + 2px)}
 .sendbtn{width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:0;background:linear-gradient(135deg,#ffb703,#fb8500);color:#14213d;font-size:1.1rem;transform:scaleX(-1);box-shadow:0 6px 16px rgba(251,133,0,.35)}
 .logout{background:none;border:0;color:var(--mute);font-size:.75rem;min-height:26px;align-self:center}
 .bell.logb{left:96px}
+.bell.logb{width:auto;padding:0 12px;display:flex;gap:6px;border-radius:99px;font-size:.78rem;font-weight:700;background:rgba(239,71,111,.3);border:1px solid rgba(255,130,155,.65);color:#fff;white-space:nowrap;left:96px}.bell.logb .ei{width:18px;height:18px}
+.filters{display:grid;gap:10px;margin:8px 0}.fsec>small{display:block;color:var(--mute);font-size:.7rem;margin:0 3px 4px;font-weight:700}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ftile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;min-height:0;min-width:0;border-radius:14px;border:1px solid var(--line);border-top:3px solid var(--c);background:linear-gradient(160deg,color-mix(in srgb,var(--card) 90%,var(--c)),var(--card));color:var(--ink)}
+.ftile i{font-style:normal;line-height:1}.ftile .ei{width:20px;height:20px}.ftile b{font-size:1rem;line-height:1.2}.ftile span{font-size:.62rem;color:var(--mute);text-align:center;line-height:1.25}
+.ftile.on{background:color-mix(in srgb,var(--c) 26%,var(--card));box-shadow:0 0 0 2px var(--c) inset}.ftile.on span{color:var(--ink)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2b1f86"><link rel="apple-touch-icon" href="icon-192.png">
@@ -353,13 +359,14 @@ const fail=e=>{console.warn(e);alertBox.textContent='لم يتم الحفظ. ت�
 const alertBox=el('p',{className:'s2',id:'alertbox'});
 let alertT;new MutationObserver(()=>{clearTimeout(alertT);if(alertBox.textContent)alertT=setTimeout(()=>alertBox.textContent='',6000)}).observe(alertBox,{childList:true,characterData:true,subtree:true});
 
+const FT=[['حالة التوصيل',[[-1,'📋','الكل',()=>true,'#7c5cff'],[3,'⏳','في الانتظار',p=>kind(p)===3,'#8d99ae'],[6,'👤','معيّن لموزع',p=>kind(p)===6,'#8b7bff'],[0,'🚚','في الطريق',p=>kind(p)===0,'#4cc9f0']]],
+  ['المال والإغلاق',[[7,'💵','المال عند الموزع',p=>kind(p)===1&&!atAdmin(p),'#ff9f1c'],[8,'💰','المال عند الإدارة',p=>kind(p)===1&&atAdmin(p),'#2ec4b6'],[2,'✖️','ملغى',p=>kind(p)===2,'#ef476f'],[5,'📦','أُرجع للتاجر',p=>kind(p)===5,'#b56576']]]];
+const matchF=p=>filter<0||(filter===7?kind(p)===1&&!atAdmin(p):filter===8?kind(p)===1&&atAdmin(p):kind(p)===filter);
 function summary(list,hide4){
-  const all=el('button',{onclick:()=>{filter=-1;render()}},el('b',{textContent:list.length}),'كل الطلبات');
-  all.setAttribute('aria-pressed',filter<0);
-  return el('div',{className:'chips'},all,...ORDER.filter(i=>!(hide4&&i===4)).map(i=>{
-    const s=ST[i],b=el('button',{className:'s'+i},el('b',{textContent:list.filter(p=>kind(p)===i).length}),s);
-    b.setAttribute('aria-pressed',filter===i);
-    b.onclick=()=>{filter=filter===i?-1:i;render()};return b}));
+  return el('div',{className:'filters'},...FT.map(([title,items])=>el('div',{className:'fsec'},el('small',{textContent:title}),
+    el('div',{className:'fgrid'},...items.map(([f,ic,lb,t,c])=>{
+      const b=el('button',{className:'ftile'+(filter===f?' on':''),style:'--c:'+c},el('i',{textContent:ic}),el('b',{textContent:f<0?list.length:list.filter(t).length}),el('span',{textContent:lb}));
+      b.onclick=()=>{filter=filter===f?-1:f;render()};return b})))));
 }
 const extra=p=>p.status===2&&p.reason?'، السبب: '+p.reason:'';
 function route(p){
@@ -438,7 +445,7 @@ async function removeParcel(p){
 }
 function listOf(list,edit){
   const q=edit?norm(find.value):'';
-  const f=list.filter(p=>(filter<0||kind(p)===filter)&&(!q||norm([p.item,p.client,p.phone,p.code,p.address,p.delegation].join(' ')).includes(q))).sort((a,b)=>b.at-a.at);
+  const f=list.filter(p=>matchF(p)&&(!q||norm([p.item,p.client,p.phone,p.code,p.address,p.delegation].join(' ')).includes(q))).sort((a,b)=>b.at-a.at);
   return f.length?f.map(p=>card(p,edit)):[el('p',{className:'note',textContent:q?'غير موجود':'لا توجد طرود هنا بعد.'})];
 }
 
@@ -1124,7 +1131,7 @@ setInterval(checkIdle,30e3);
 addEventListener('visibilitychange',checkIdle);
 if(expired)store.set('liv:active',null);
 const chatTop=el('button',{id:'chatTop',className:'bell chatb',ariaLabel:'الرسائل',textContent:'💬',hidden:true,onclick:()=>{if(admin)page='me';else if(session&&session.role==='driver')dTab='chat';else sPage='chat';render();scrollTo(0,0)}});
-const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'تسجيل الخروج',textContent:'🚪',hidden:true,onclick:()=>{if(!confirm('تسجيل الخروج؟'))return;if(admin){openChat(null);signOut(auth)}else{leave();render()}}});
+const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'تسجيل الخروج',textContent:'🚪 خروج',hidden:true,onclick:()=>{if(!confirm('تسجيل الخروج؟'))return;if(admin){openChat(null);signOut(auth)}else{leave();render()}}});
 document.querySelector('header').append(bellBtn,chatTop,logoutTop);document.body.append(sheet);
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
