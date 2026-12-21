@@ -1569,10 +1569,15 @@ const exCat=el('select',{},...['بنزين','صيانة','أجور','إيجار'
 const delBtn=path=>{let sure=false;const b=el('button',{className:'s2',textContent:'حذف',onclick:()=>{if(!sure){sure=true;b.textContent='تأكيد';return}db.doc(path).delete()}});return b};
 function reconRows(){
   const a=new Date(rcMonth.value+'-01T00:00:00'),A=a.getTime(),B=new Date(a.getFullYear(),a.getMonth()+1,1).getTime(),inM=t=>t>=A&&t<B;
-  const dv=parcels.filter(p=>p.status===1&&inM(p.doneAt||p.at)),goods=sumOf(dv,'cash'),fee=dv.reduce((t,p)=>t+(+p.fee||0)-(+p.dfee||0),0);
-  const ds=deposits.filter(x=>inM(x.at)),recA=sumOf(ds,'a'),recB=sumOf(ds,'b'),paid=receipts.filter(r=>(r.type||'pay')==='pay'&&inM(r.at)).reduce((t,r)=>t+r.total,0);
-  const rows=[['ثمن البضاعة المحصّل (كاش)',goods],['المستلم من الموزعين (بضاعة)',recA],['المسدّد للبائعين',paid],['حصة الشركة من التوصيل (صافي)',fee],['المستلم من الموزعين (توصيل)',recB],['متبقٍ عند الموزعين (بضاعة)',goods-recA],['رصيد البضاعة عند الإدارة (مستلم − مسدّد)',recA-paid],['توصيل غير مستلم',fee-recB]].map(([k,v])=>[k,money(v)]);
-  return [tbl(['البند','القيمة'],rows),el('button',{textContent:'🖨️ PDF',onclick:()=>printNode(el('div',{},el('h2',{textContent:'مطابقة الكاش — '+rcMonth.value}),tbl(['البند','القيمة'],rows)))})];
+  const dv=parcels.filter(p=>p.status===1&&inM(p.doneAt||p.at)),paid=dv.filter(p=>p.paid),atAdm=dv.filter(p=>!p.paid&&atAdmin(p)),atDrv=dv.filter(p=>!p.paid&&!atAdmin(p));
+  const t1=[['ثمن البضاعة للطرود الموصَلة هذا الشهر (كاش)',sumOf(dv,'cash')],['↳ مسدَّد للبائعين',sumOf(paid,'cash')],['↳ عند الإدارة (لم يُسدَّد للبائع بعد)',sumOf(atAdm,'cash')],['↳ عند الموزعين (لم يُسلَّم للإدارة بعد)',sumOf(atDrv,'cash')],['حصة الشركة من التوصيل (صافي)',dv.reduce((t,p)=>t+(+p.fee||0)-(+p.dfee||0),0)]].map(([k,v])=>[k,money(v)]);
+  const aud=drivers.map(d=>{const all=parcels.filter(p=>p.driver===d.id&&p.status===1),ds=deposits.filter(x=>x.driver===d.id),g=sumOf(all,'cash'),f=all.reduce((t,p)=>t+(+p.fee||0)-(+p.dfee||0),0),da=sumOf(ds,'a'),db2=sumOf(ds,'b');return{d,g,f,da,db2,bad:da>g+.0005||db2>f+.0005}});
+  const t2=aud.map(x=>[x.d.name,money(x.g),money(x.da),money(x.g-x.da)+(x.da>x.g+.0005?' ⚠️':''),money(x.f),money(x.db2),money(x.f-x.db2)+(x.db2>x.f+.0005?' ⚠️':'')]);
+  const h2=['الموزع','بضاعة موصَلة','مستلم منه','الفرق','توصيل للشركة','مستلم منه','الفرق'];
+  const bad=aud.filter(x=>x.bad);
+  return [tbl(['البند','القيمة'],t1),el('h2',{textContent:'تدقيق إيداعات الموزعين (كل المدة)'}),tbl(h2,t2),
+    ...(bad.length?[el('p',{className:'s2',textContent:'⚠️ هذه الإيداعات المسجّلة تفوق ما تسلّمو الموزع فعلًا، غالبًا من اختبارات أو أخطاء قديمة. افتح الإيداعات وامسح الخاطئ:'}),...bad.map(x=>el('button',{textContent:'📜 إيداعات '+x.d.name,onclick:()=>openModal('إيداعات '+x.d.name,deposits.filter(y=>y.driver===x.d.id).map(y=>depRowAdmin(x.d,y)))}))]:[]),
+    el('button',{textContent:'🖨️ PDF',onclick:()=>printNode(el('div',{},el('h2',{textContent:'مطابقة الكاش — '+rcMonth.value}),tbl(['البند','القيمة'],t1),el('br'),tbl(h2,t2)))})];
 }
 function doBackup(){dl('backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({parcels:rawParcels,sellers,drivers,deposits,receipts,expenses,claims,adj,blist,exportedAt:Date.now()}),'application/json');store.set('liv:lastBackup',Date.now())}
 async function archiveOld(){
