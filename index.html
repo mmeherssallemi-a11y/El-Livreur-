@@ -663,11 +663,11 @@ function renderStats(){
     (()=>{const z={};l.forEach(p=>{const k=p.delegation||p.address||'غير محددة';(z[k]=z[k]||{n:0,bad:0});z[k].n++;if(p.status===2)z[k].bad++});
       const top=Object.entries(z).sort((a,b)=>b[1].n-a[1].n).slice(0,6),mx=top[0]?top[0][1].n:1;
       return panel('📍 أكثر المناطق طلبًا',...(top.length?top.map(([k,v])=>bar(k+' · '+v.n+' طرد','رجوع '+pct(v.bad,v.n)+'%',[[pct(v.n,mx),'#8b7bff']])):[el('p',{className:'note',textContent:'لا توجد بيانات.'})]))})(),
-    (()=>{const dv=l.filter(p=>p.status===1&&p.doneAt&&p.driver),av=dv.length?dv.reduce((t,p)=>t+deliveryMs(p),0)/dv.length:0,h=av/36e5;
+    (()=>{const dv=l.filter(p=>p.status===1&&p.doneAt),av=dv.length?dv.reduce((t,p)=>t+deliveryMs(p),0)/dv.length:0,h=av/36e5;
       const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime(),m1=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
       const inc=(a,b)=>fees(parcels.filter(p=>p.status===1&&(p.doneAt||p.at)>=a&&(p.doneAt||p.at)<b)),cnt=(a,b)=>parcels.filter(p=>p.at>=a&&p.at<b).length;
       const i0=inc(m0,Infinity),i1=inc(m1,m0),c0=cnt(m0,Infinity),c1=cnt(m1,m0),d=(a,b)=>b?(a>=b?'▲ ':'▼ ')+Math.abs(Math.round((a-b)*100/b))+'%':'—';
-      return panel('📈 مقارنة بالشهر الفارط',box('kpis',kpi(money(i0)+' ('+d(i0,i1)+')','دخل الشركة هذا الشهر'),kpi(c0+' ('+d(c0,c1)+')','طرود هذا الشهر'),kpi(dv.length?(h<1?Math.round(h*60)+' د':h.toFixed(1)+' س'):'—','متوسط زمن التسليم')))})(),
+      return panel('📈 مقارنة بالشهر الفارط',box('kpis',kpi(money(i0)+' ('+d(i0,i1)+')','دخل الشركة هذا الشهر'),kpi(c0+' ('+d(c0,c1)+')','طرود هذا الشهر'),kpi(dv.length?(h<1?Math.round(h*60)+' د':h>=48?(h/24).toFixed(1)+' يوم':h.toFixed(1)+' س'):'—','المعدل العام لزمن التسليم ('+dv.length+' طرد)')))})(),
     (()=>{const a=Date.now()-7*864e5,rk=drivers.map(d=>({d,n:parcels.filter(p=>p.driver===d.id&&p.status===1&&(p.doneAt||p.at)>=a).length})).sort((x,y)=>y.n-x.n),mx=rk[0]?Math.max(1,rk[0].n):1;
       return panel('🏆 ترتيب الموزعين (7 أيام)',...(rk.length?rk.map((x,i)=>bar((i===0&&x.n?'🥇 ':'')+x.d.name+' · '+x.n+' طرد',custRatingText(x.d.id),[[pct(x.n,mx),'#ffb703']])):[el('p',{className:'note',textContent:'لا يوجد موزعون.'})]))})(),
     panel('توزيع الحالات',donut,legend),
