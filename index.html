@@ -937,12 +937,12 @@ function driverHome(){
 function txLog(items,deps,adjs,extra){
   const L=[],kv=(k,v)=>el('div',{className:'bhead'},el('span',{textContent:k}),el('b',{textContent:v}));
   const add=(at,sign,v,color,info,more)=>L.push({at,n:el('details',{className:'logrow'},
-    el('summary',{style:'cursor:pointer'},el('b',{className:color,dir:'ltr',textContent:sign+money(v)}),el('small',{textContent:' · '+new Date(at).toLocaleString('fr-TN')})),...info,...(more?[more]:[]))});
+    el('summary',{style:'cursor:pointer;list-style-position:inside'},el('b',{className:color,dir:'ltr',textContent:sign+money(v)}),el('b',{textContent:' · '+info[0].lastChild.textContent}),el('small',{textContent:new Date(at).toLocaleString('fr-TN')})),...info,...(more?[more]:[]))});
   const name=p=>kv('الطرد',[p.code,p.item,p.delegation].filter(Boolean).join(' · '));
   for(const p of items){
     const cash=+p.cash||0,fee=+p.fee||0,d=+p.dfee||0;
-    if((p.status===1||p.dstatus===1)&&cash+fee>0)add(p.doneAt||p.dat||p.at,'+ ',cash+fee,'s1',[kv('العملية',p.status===1?'استلام بعد التوصيل':'استلام بعد التوصيل (في انتظار المصادقة)'),name(p),kv('ثمن البضاعة (للبائع)',money(cash)),kv('حصة الشركة من التوصيل',money(fee-d)),kv('حصة الموزع',money(d))]);
-    if(p.returned&&+p.rfee>0)add(p.retAt||p.doneAt||p.at,'',+p.rfee,'s4',[kv('العملية','رسوم إرجاع طرد ملغى'),name(p),kv('حصة الشركة',money(p.rfee/2)),kv('حصة الموزع',money(p.rfee/2)),el('small',{textContent:'تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع.'})]);
+    if((p.status===1||p.dstatus===1)&&cash+fee>0)add(p.doneAt||p.dat||p.at,'+ ',cash+fee,'s1',[kv('العملية',p.status===1?'استلام من الزبون':'استلام من الزبون (في انتظار المصادقة)'),name(p),kv('ثمن البضاعة (للبائع)',money(cash)),kv('حصة الشركة من التوصيل',money(fee-d)),kv('حصة الموزع',money(d))]);
+    if(p.returned&&+p.rfee>0)add(p.retAt||p.doneAt||p.at,'',+p.rfee,'s4',[kv('العملية','رسوم إرجاع'),name(p),kv('حصة الشركة',money(p.rfee/2)),kv('حصة الموزع',money(p.rfee/2)),el('small',{textContent:'تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع.'})]);
   }
   for(const x of deps)add(x.at,'− ',(+x.a||0)+(+x.b||0),'s2',[kv('العملية','إيداع عند الإدارة'),kv('ثمن طرود',money(x.a)),kv('توصيل (حصة الشركة)',money(x.b)),...(x.note?[kv('ملاحظة',x.note)]:[])],extra&&extra(x));
   for(const x of adjs)add(x.at,x.amt>=0?'+ ':'− ',Math.abs(x.amt),x.amt>=0?'s1':'s2',[kv('العملية',x.amt>=0?'مكافأة':'خصم'),...(x.note?[kv('السبب',x.note)]:[])]);
