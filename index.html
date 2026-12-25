@@ -640,6 +640,7 @@ function cashSplit(l){
       const cov=Math.min(pool,+p.cash);pool-=cov;if(ids.has(p.id)&&kind(p)===1){res.admin+=cov;res.driver+=+p.cash-cov}}}
   return res;
 }
+function abc(a,b){return String(a||'').localeCompare(String(b||''),['ar','fr'],{sensitivity:'base'})}
 function renderStats(){
   const COL={9:'#b388ff',0:'#4cc9f0',1:'#ff9f1c',2:'#ef476f',3:'#8d99ae',4:'#52b788',5:'#b56576',6:'#8b7bff'};
   const sum=l=>l.reduce((t,p)=>t+p.price,0),by=(l,...k)=>l.filter(p=>k.includes(kind(p))),pct=(a,b)=>b?Math.round(a*100/b):0;
@@ -651,7 +652,7 @@ function renderStats(){
   const pick=el('select',{onchange:()=>{statSeller=pick.value;renderStats()}},new Option('الإحصاء الجملي (كل البائعين)',''),...sellers.map(s=>new Option(s.name,s.id)));
   pick.value=statSeller;
   const l=parcels.filter(p=>!statSeller||p.seller===statSeller);
-  const done=by(l,1,4),paid=by(l,4),lost=by(l,2,5),rate=pct(done.length,done.length+lost.length);
+  const done=by(l,1,4),paid=by(l,4),lost=by(l,2,5),rate=pct(done.length,done.length+lost.filter(p=>p.cause!=='customer').length);
   const nw=new Date(),PER={day:new Date(nw.getFullYear(),nw.getMonth(),nw.getDate()),week:new Date(nw.getFullYear(),nw.getMonth(),nw.getDate()-6),month:new Date(nw.getFullYear(),nw.getMonth(),1),'6m':new Date(nw.getFullYear(),nw.getMonth()-5,1),year:new Date(nw.getFullYear(),nw.getMonth()-11,1)};
   const perSel=el('select',{className:'persel',onchange:()=>{statPeriod=perSel.value;renderStats()}},...[['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['6m','آخر 6 أشهر'],['year','آخر سنة']].map(([v,t])=>new Option(t,v)));
   perSel.value=statPeriod;
@@ -1058,7 +1059,7 @@ function sellerStats(l){
   const by=(...k)=>l.filter(p=>k.includes(kind(p))),sum=a=>a.reduce((t,p)=>t+p.price,0);
   const box=(c,...k)=>el('div',{className:c},...k),txt=(c,t)=>el('div',{className:c,textContent:t}),kpi=(n,t)=>box('kpi',el('b',{textContent:n}),t);
   const bar=(t,v,w)=>{const f=el('div');f.style.cssText='background:#2fa66a;width:'+w+'%';return box('brow',box('bhead',txt('',t),txt('',v)),box('track',f))};
-  const done=by(1,4),lost=by(2,5),ended=done.length+lost.length,reasons={};
+  const done=by(1,4),lost=by(2,5),ended=done.length+lost.filter(p=>p.cause!=='customer').length,reasons={};
   lost.forEach(p=>{const r=p.reason||'بدون سبب';reasons[r]=(reasons[r]||0)+1});
   return box('',
     box('hero',box('',txt('','💰 مال وصلك'),txt('big',money(sum(by(4))))),box('',txt('mid',money(sum(by(1)))),txt('','لم يصلك بعد'))),
@@ -1803,7 +1804,7 @@ onAuthStateChanged(auth,u=>{
   if(admin){navLoadOnce('a');booting=false}else if(!(saved&&saved.key))booting=false;
   if(admin){
     leave();
-    subs=[db.collection('sellers').onSnapshot(q=>{sellers=docs(q);renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc()},()=>{}),db.collection('pwreq').onSnapshot(q=>{pwreqs=docs(q).sort((a,b)=>b.at-a.at);notify('admin',pwreqs.map(x=>({id:x.id,name:x.name})),()=>'n',p=>'🔑 طلب كلمة مرور من '+p.name,true,'home');renderOwner()},()=>{}),db.collection('expenses').onSnapshot(q=>{expenses=docs(q).sort((a,b)=>b.at-a.at)},()=>{}),db.collection('claims').onSnapshot(q=>{claims=docs(q).sort((a,b)=>b.at-a.at)},()=>{}),db.collection('adj').onSnapshot(q=>{adj=docs(q)},()=>{}),db.collection('blist').onSnapshot(q=>{blist=docs(q);renderOwner()},()=>{}),db.collection('rate').onSnapshot(q=>{rates={};q.docs.forEach(x=>rates[x.id]=x.data().stars)},()=>{}),db.collection('receipts').onSnapshot(q=>{receipts=docs(q).sort((a,b)=>b.at-a.at);renderOwner()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&(statSub==='reports'||statSub==='log'))render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q);listen();render();watchSellers();recalc()},err)];
+    subs=[db.collection('sellers').onSnapshot(q=>{sellers=docs(q).sort((x,y)=>abc(x.company||x.name,y.company||y.name));renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc()},()=>{}),db.collection('pwreq').onSnapshot(q=>{pwreqs=docs(q).sort((a,b)=>b.at-a.at);notify('admin',pwreqs.map(x=>({id:x.id,name:x.name})),()=>'n',p=>'🔑 طلب كلمة مرور من '+p.name,true,'home');renderOwner()},()=>{}),db.collection('expenses').onSnapshot(q=>{expenses=docs(q).sort((a,b)=>b.at-a.at)},()=>{}),db.collection('claims').onSnapshot(q=>{claims=docs(q).sort((a,b)=>b.at-a.at)},()=>{}),db.collection('adj').onSnapshot(q=>{adj=docs(q)},()=>{}),db.collection('blist').onSnapshot(q=>{blist=docs(q);renderOwner()},()=>{}),db.collection('rate').onSnapshot(q=>{rates={};q.docs.forEach(x=>rates[x.id]=x.data().stars)},()=>{}),db.collection('receipts').onSnapshot(q=>{receipts=docs(q).sort((a,b)=>b.at-a.at);renderOwner()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&(statSub==='reports'||statSub==='log'))render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q).sort((x,y)=>abc(x.name,y.name));listen();render();watchSellers();recalc()},err)];
   }
   render();
 });
