@@ -952,7 +952,7 @@ function moneyPanel(){
   const del=session.items.filter(p=>p.status===1||p.dstatus===1),deps=(session.ledger?.deps||[]).slice().sort((a,b)=>b.at-a.at);
   const a=sumOf(del,'cash')-sumOf(deps,'a'),b=sumOf(del,'fee')-sumOf(del,'dfee')-sumOf(deps,'b');
   const box=(t,v,n)=>el('div',{className:'panel'},el('small',{textContent:t}),el('div',{className:'big2',textContent:money(Math.max(0,v))}),el('small',{textContent:n}));
-  return el('div',{},box('💵 ثمن الطرود (تسلّمه للإدارة)',a,'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🚚 معلوم التوصيل (حصة الشركة)',b,'يُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del,'dfee'),'تحتفظ بها من معلوم التوصيل'),...(()=>{const rr=session.items.reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
+  return el('div',{},box('💵 ثمن الطرود (تسلّمه للإدارة)',a,'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🚚 معلوم التوصيل (حصة الشركة)',b,'يُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del.filter(p=>(p.doneAt||p.dat||p.at)>(deps[0]?.at||0)),'dfee'),'منذ آخر إيداع — المجموع الجملي في صفحة حسابي'),...(()=>{const rr=session.items.reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
     el('h2',{textContent:'سجل المعاملات'}),...txLog(session.items,deps,(session.ledger&&session.ledger.adj)||[]));
 }
 const dFind=el('input',{type:'search',placeholder:'🔎 زبون، هاتف أو منطقة',oninput:()=>drawTasks()}),dList=el('div');
@@ -992,7 +992,7 @@ function renderDriver(){
   const out=el('button',{textContent:'تسجيل الخروج',onclick:()=>{leave();render()}});
   app.replaceChildren(el('div',{className:'hero'},el('div',{},el('div',{textContent:'مرحبا '+session.name+' 👋'}),el('div',{className:'big',textContent:done.length+' / '+(done.length+open.length)}),el('div',{textContent:'إنجاز اليوم '+pct+'%'})),bar),
     el('div',{className:'tiles'},tile('📦',open.length,'للتوصيل'),tile('💵',cash(open),'للتحصيل (بضاعة + حصة الشركة)'),tile('👛',cash(done),'حصّلت اليوم (بضاعة + حصة الشركة)')),
-    ...(dTab==='home'?[driverHome()]:dTab==='money'?[moneyPanel()]:dTab==='chat'?[(openChat(session.key),setHead('الإدارة','EL Livreur · الليفرور'),el('div',{className:'form msg-wrap'},chatHead,chatBox,composer(msg,()=>{if(msg.value.trim())whatsapp(msg.value.trim())}),alert_))]:dTab==='me'?[el('div',{className:'panel'},el('strong',{textContent:session.name}),el('p',{textContent:'مجموع ما وصّلت: '+l.filter(p=>p.status===1).length}))]:[...(dTab==='done'?[doneChips()]:[]),dFind,dList]),nav);
+    ...(dTab==='home'?[driverHome()]:dTab==='money'?[moneyPanel()]:dTab==='chat'?[(openChat(session.key),setHead('الإدارة','EL Livreur · الليفرور'),el('div',{className:'form msg-wrap'},chatHead,chatBox,composer(msg,()=>{if(msg.value.trim())whatsapp(msg.value.trim())}),alert_))]:dTab==='me'?[el('div',{className:'panel'},el('strong',{textContent:session.name}),el('p',{textContent:'مجموع ما وصّلت: '+l.filter(p=>p.status===1).length})),el('div',{className:'panel'},el('small',{textContent:'🏍️ حصتي الجملية من التوصيل'}),el('div',{className:'big2',textContent:money(sumOf(session.items.filter(p=>p.status===1||p.dstatus===1),'dfee'))}))]:[...(dTab==='done'?[doneChips()]:[]),dFind,dList]),nav);
   if(dTab==='todo'||dTab==='done')drawTasks();
   if(dTab==='chat'||dTab==='money'){app.querySelector('.hero')?.remove();app.querySelector('.tiles')?.remove()}
 }
