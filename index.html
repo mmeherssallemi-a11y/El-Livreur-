@@ -817,7 +817,7 @@ async function sync(p,old){
   if(old&&old.driver&&old.driver!==p.driver){const k=await dKey(old.driver);if(k)await db.doc('views/'+k+'/items/'+p.id).delete()}
   const k=p.driver&&await dKey(p.driver);
   if(k){const rep=reports[p.id],fin=p.status===1||p.status===2;
-    await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
+    await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,retAt:p.retAt||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
   if(p.code)await db.doc('track/'+p.code).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',at:Date.now()});
 }
 async function unsync(p){
@@ -880,7 +880,7 @@ function driversPage(){
       return el('div',{className:'row seller'},el('div',{className:'who',dir:'auto'},el('div',{className:'av',textContent:(d.name||'?')[0]}),el('div',{className:'nm'},el('strong',{textContent:d.name}),el('small',{textContent:d.phone||''})),...(tel?[el('a',{className:'ic',href:'tel:'+tel,textContent:'📞'}),el('button',{className:'ic',textContent:'💬',onclick:()=>{page='me';render();aSel.value='d:'+d.id;aSel.onchange()}})]:[])),
         el('div',{className:'minis'},st(open.length,'قيد التوصيل'),st(done.length,'موصَلة'),st((end?Math.round(done.length*100/end):0)+'%','نجاح'),st(money(Math.max(0,o.a)),'ثمن طرود عليه')),
         el('small',{className:'stars',textContent:starsOf(ratingOf(a).score)+' '+ratingOf(a).score+' / 5'}),el('small',{textContent:custRatingText(d.id)+' · مكافآت/خصومات: '+money(sumOf(adj.filter(x=>x.driver===d.id),'amt'))}),el('small',{textContent:'معلوم التوصيل عليه (حصة الشركة): '+money(Math.max(0,o.b))}),
-        el('div',{className:'acts'},el('button',{className:'main',textContent:'💵 استلام مبلغ',onclick:()=>depositForm(d)}),el('button',{textContent:'✏️ تعديل',onclick:()=>editDriver(d)}),el('button',{textContent:'⚖️ مكافأة/خصم',onclick:()=>adjForm(d)}),el('button',{textContent:'📜 الإيداعات ('+o.ds.length+')',onclick:()=>openModal('إيداعات '+d.name,o.ds.length?o.ds.map(x=>depRowAdmin(d,x)):[el('p',{className:'note',textContent:'لا توجد إيداعات بعد.'})])}),el('span',{},'رمز الدخول: ',maskedCode(d.pin)),del))}))];
+        el('div',{className:'acts'},el('button',{className:'main',textContent:'💵 استلام مبلغ',onclick:()=>depositForm(d)}),el('button',{textContent:'✏️ تعديل',onclick:()=>editDriver(d)}),el('button',{textContent:'⚖️ مكافأة/خصم',onclick:()=>adjForm(d)}),el('button',{textContent:'📜 سجل المعاملات',onclick:()=>openModal('معاملات '+d.name,txLog(parcels.filter(p=>p.driver===d.id).map(p=>({...p,dstatus:reports[p.id]?.dstatus})),o.ds,adj.filter(x=>x.driver===d.id),x=>depRowAdmin(d,x).lastChild))}),el('span',{},'رمز الدخول: ',maskedCode(d.pin)),del))}))];
 }
 function exportCSV(){
   const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
@@ -933,12 +933,27 @@ function driverHome(){
       el('div',{className:'minis'},...[[rt.done,'موصَلة'],[rt.bad,'ملغاة'],[rt.rate+'%','نجاح'],[money(mine),'حصتي']].map(([n,t])=>el('div',{className:'mini'},el('b',{textContent:n}),el('span',{textContent:t}))))),
     earnPanel(it),el('button',{textContent:'📷 مسح QR',onclick:scanQR}),el('button',{className:'main',textContent:'🚚 مهامي الآن',onclick:()=>{dTab='todo';render()}}));
 }
+/* سجل المعاملات: مبلغ + وقت، والتفاصيل عند الضغط */
+function txLog(items,deps,adjs,extra){
+  const L=[],kv=(k,v)=>el('div',{className:'bhead'},el('span',{textContent:k}),el('b',{textContent:v}));
+  const add=(at,sign,v,color,info,more)=>L.push({at,n:el('details',{className:'logrow'},
+    el('summary',{style:'cursor:pointer'},el('b',{className:color,dir:'ltr',textContent:sign+money(v)}),el('small',{textContent:' · '+new Date(at).toLocaleString('fr-TN')})),...info,...(more?[more]:[]))});
+  const name=p=>kv('الطرد',[p.code,p.item,p.delegation].filter(Boolean).join(' · '));
+  for(const p of items){
+    const cash=+p.cash||0,fee=+p.fee||0,d=+p.dfee||0;
+    if((p.status===1||p.dstatus===1)&&cash+fee>0)add(p.doneAt||p.dat||p.at,'+ ',cash+fee,'s1',[kv('العملية',p.status===1?'استلام بعد التوصيل':'استلام بعد التوصيل (في انتظار المصادقة)'),name(p),kv('ثمن البضاعة (للبائع)',money(cash)),kv('حصة الشركة من التوصيل',money(fee-d)),kv('حصة الموزع',money(d))]);
+    if(p.returned&&+p.rfee>0)add(p.retAt||p.doneAt||p.at,'',+p.rfee,'s4',[kv('العملية','رسوم إرجاع طرد ملغى'),name(p),kv('حصة الشركة',money(p.rfee/2)),kv('حصة الموزع',money(p.rfee/2)),el('small',{textContent:'تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع.'})]);
+  }
+  for(const x of deps)add(x.at,'− ',(+x.a||0)+(+x.b||0),'s2',[kv('العملية','إيداع عند الإدارة'),kv('ثمن طرود',money(x.a)),kv('توصيل (حصة الشركة)',money(x.b)),...(x.note?[kv('ملاحظة',x.note)]:[])],extra&&extra(x));
+  for(const x of adjs)add(x.at,x.amt>=0?'+ ':'− ',Math.abs(x.amt),x.amt>=0?'s1':'s2',[kv('العملية',x.amt>=0?'مكافأة':'خصم'),...(x.note?[kv('السبب',x.note)]:[])]);
+  return L.length?L.sort((a,b)=>b.at-a.at).map(x=>x.n):[el('p',{className:'note',textContent:'لا توجد معاملات بعد.'})];
+}
 function moneyPanel(){
   const del=session.items.filter(p=>p.status===1||p.dstatus===1),deps=(session.ledger?.deps||[]).slice().sort((a,b)=>b.at-a.at);
   const a=sumOf(del,'cash')-sumOf(deps,'a'),b=sumOf(del,'fee')-sumOf(del,'dfee')-sumOf(deps,'b');
   const box=(t,v,n)=>el('div',{className:'panel'},el('small',{textContent:t}),el('div',{className:'big2',textContent:money(Math.max(0,v))}),el('small',{textContent:n}));
   return el('div',{},box('💵 ثمن الطرود (تسلّمه للإدارة)',a,'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🚚 معلوم التوصيل (حصة الشركة)',b,'يُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del,'dfee'),'تحتفظ بها من معلوم التوصيل'),...(()=>{const rr=session.items.reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
-    ...adjRows(),el('h2',{textContent:'سجل الإيداعات'}),...(deps.length?deps.map(depRow):[el('p',{className:'note',textContent:'لا توجد إيداعات بعد.'})]));
+    el('h2',{textContent:'سجل المعاملات'}),...txLog(session.items,deps,(session.ledger&&session.ledger.adj)||[]));
 }
 const dFind=el('input',{type:'search',placeholder:'🔎 زبون، هاتف أو منطقة',oninput:()=>drawTasks()}),dList=el('div');
 const link=(t,href)=>el('a',{textContent:t,href,target:'_blank',rel:'noopener'});
