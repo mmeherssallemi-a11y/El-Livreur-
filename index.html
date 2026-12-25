@@ -409,7 +409,7 @@ function card0(p,edit){
   const pick=admin&&selMode&&p.status===3;
   return el('div',{className:'row compact s'+k+(pick&&selSet.has(p.id)?' picked':''),style:'--c:'+stCol(p),onclick:()=>pick?toggleSel(p.id):showParcel(p.id)},...(pick?[el('span',{className:'chk',textContent:selSet.has(p.id)?'☑':'☐'})]:[]),
     el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:(fin(p)?[p.delegation]:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:'']).filter(Boolean).join(' · ')}),...(p.status===2&&p.contact===2?[chipEl('⚠️ أُلغي بعد موافقة الزبون','#ef476f')]:[]),...(p.pk===1?[chipEl('📥 انتظار الاستلام من البائع','#ff9f1c')]:[]),...(p.note?[chipEl('📝 ملاحظة','#ef476f')]:[]),...(p.attempts>0?[el('span',{className:'ctchip',style:'--c:#ffb703',textContent:'🔁 محاولات: '+p.attempts})]:[]),...((p.status===0||p.status===3)?[el('span',{className:'ctchip',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')})]:[])),
-    ...((!admin&&session&&session.role==='driver')?[el('div',{className:'r'},el('b',{textContent:money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'من الزبون'}),el('span',{className:'pill',textContent:lab(p)}))]:[el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)}))]));
+    ...((!admin&&session&&session.role==='driver')?[el('div',{className:'r'},el('b',{textContent:money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'من الزبون'}),el('small',{textContent:'حصتك '+money(p.dfee)}),el('span',{className:'pill',textContent:lab(p)}))]:[el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)}))]));
 }
 function fullCard(p,edit){
   const s=sellers.find(x=>x.id===p.seller);
@@ -941,10 +941,10 @@ function txLog(items,deps,adjs,extra){
   const name=p=>kv('الطرد',[p.code,p.item,p.delegation].filter(Boolean).join(' · '));
   for(const p of items){
     const cash=+p.cash||0,fee=+p.fee||0,d=+p.dfee||0;
-    if((p.status===1||p.dstatus===1)&&cash+fee>0)add(p.doneAt||p.dat||p.at,'+ ',cash+fee,'s1',[kv('العملية',p.status===1?'استلام من الزبون':'استلام من الزبون (في انتظار المصادقة)'),name(p),kv('ثمن البضاعة (للبائع)',money(cash)),kv('حصة الشركة من التوصيل',money(fee-d)),kv('حصة الموزع',money(d))]);
-    if(p.returned&&+p.rfee>0)add(p.retAt||p.doneAt||p.at,'',+p.rfee,'s4',[kv('العملية','رسوم إرجاع'),name(p),kv('حصة الشركة',money(p.rfee/2)),kv('حصة الموزع',money(p.rfee/2)),el('small',{textContent:'تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع.'})]);
+    if((p.status===1||p.dstatus===1)&&cash+fee>0)add(p.doneAt||p.dat||p.at,'+ ',cash+fee,'s1',[kv('العملية',p.status===1?'استلام من الزبون':'استلام من الزبون (في انتظار المصادقة)'),name(p),...(admin?[kv('ثمن البضاعة (للبائع)',money(cash)),kv('حصة الشركة من التوصيل',money(fee-d))]:[kv('تسلّمه للإدارة',money(cash+fee-d))]),kv('حصة الموزع',money(d))]);
+    if(p.returned&&+p.rfee>0)add(p.retAt||p.doneAt||p.at,'',+p.rfee,'s4',[kv('العملية','رسوم إرجاع'),name(p),...(admin?[kv('حصة الشركة',money(p.rfee/2))]:[]),kv('حصة الموزع',money(p.rfee/2)),el('small',{textContent:'تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع.'})]);
   }
-  for(const x of deps)add(x.at,'− ',(+x.a||0)+(+x.b||0),'s2',[kv('العملية','إيداع عند الإدارة'),kv('ثمن طرود',money(x.a)),kv('توصيل (حصة الشركة)',money(x.b)),...(x.note?[kv('ملاحظة',x.note)]:[])],extra&&extra(x));
+  for(const x of deps)add(x.at,'− ',(+x.a||0)+(+x.b||0),'s2',[kv('العملية','إيداع عند الإدارة'),...(admin?[kv('ثمن طرود',money(x.a)),kv('توصيل (حصة الشركة)',money(x.b))]:[]),...(x.note?[kv('ملاحظة',x.note)]:[])],extra&&extra(x));
   for(const x of adjs)add(x.at,x.amt>=0?'+ ':'− ',Math.abs(x.amt),x.amt>=0?'s1':'s2',[kv('العملية',x.amt>=0?'مكافأة':'خصم'),...(x.note?[kv('السبب',x.note)]:[])]);
   return L.length?L.sort((a,b)=>b.at-a.at).map(x=>x.n):[el('p',{className:'note',textContent:'لا توجد معاملات بعد.'})];
 }
@@ -952,7 +952,7 @@ function moneyPanel(){
   const del=session.items.filter(p=>p.status===1||p.dstatus===1),deps=(session.ledger?.deps||[]).slice().sort((a,b)=>b.at-a.at);
   const a=sumOf(del,'cash')-sumOf(deps,'a'),b=sumOf(del,'fee')-sumOf(del,'dfee')-sumOf(deps,'b');
   const box=(t,v,n)=>el('div',{className:'panel'},el('small',{textContent:t}),el('div',{className:'big2',textContent:money(Math.max(0,v))}),el('small',{textContent:n}));
-  return el('div',{},box('💵 ثمن الطرود (تسلّمه للإدارة)',a,'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🚚 معلوم التوصيل (حصة الشركة)',b,'يُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del.filter(p=>(p.doneAt||p.dat||p.at)>(deps[0]?.at||0)),'dfee'),'منذ آخر إيداع — المجموع الجملي في صفحة حسابي'),...(()=>{const rr=session.items.reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
+  return el('div',{},box('💵 المبلغ الذي تسلّمه للإدارة',Math.max(0,a)+Math.max(0,b),'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del.filter(p=>(p.doneAt||p.dat||p.at)>(deps[0]?.at||0)),'dfee'),'منذ آخر إيداع — المجموع الجملي في صفحة حسابي'),...(()=>{const rr=session.items.reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
     el('h2',{textContent:'سجل المعاملات'}),...txLog(session.items,deps,(session.ledger&&session.ledger.adj)||[]));
 }
 const dFind=el('input',{type:'search',placeholder:'🔎 زبون، هاتف أو منطقة',oninput:()=>drawTasks()}),dList=el('div');
@@ -974,7 +974,7 @@ const ctInfo=p=>(p.status===0||p.status===3)?el('div',{className:'ctinfo',style:
 function task(p){
   const tel=(p.phone||'').replace(/\D/g,''),why=el('input',{placeholder:'سبب التعذر'}),cs=el('select',{},new Option('الإلغاء بسبب الزبون','customer'),new Option('بسبب الموزع','driver'),new Option('بسبب البائع / البضاعة','seller'),new Option('ظرف آخر','other')),open=p.status===0||p.status===3;
   return el('div',{className:'row s'+p.status},el('div',{className:'top'},el('strong',{textContent:fin(p)?'طرد منتهٍ':p.client}),el('span',{className:'pill',textContent:lab(p)})),
-    el('div',{textContent:'📍 '+p.delegation+(fin(p)?'':'، '+p.address)}),el('small',{textContent:'📦 '+p.item+' · '+p.code}),el('div',{className:'cash',textContent:'تأخذ من الزبون: '+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'بضاعة '+money(p.cash)+' + توصيل '+money(p.fee)}),route(p),
+    el('div',{textContent:'📍 '+p.delegation+(fin(p)?'':'، '+p.address)}),el('small',{textContent:'📦 '+p.item+' · '+p.code}),el('div',{className:'cash',textContent:'تأخذ من الزبون: '+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'🏍️ حصتك: '+money(p.dfee)}),route(p),
     ...(!open?[]:[el('div',{className:'quick'},link('📞 اتصال','tel:'+tel),link('🗺️ الخريطة','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.delegation+', '+p.address+', تونس'))),
       ...(p.dstatus!==undefined&&p.dstatus!==p.status?[el('small',{textContent:'⏳ في انتظار تأكيد الإدارة: '+ST[p.dstatus]})]:[]),
       contactCtl(p),el('div',{className:'acts'},el('button',{textContent:'🚚 انطلقت',onclick:()=>sendReport(p,0)}),el('button',{className:'main',textContent:'✅ تم التوصيل',onclick:()=>confirm('تأكيد التوصيل؟')&&sendReport(p,1)})),
