@@ -358,6 +358,9 @@ dialog.ask::backdrop{background:rgba(8,12,28,.55);backdrop-filter:blur(4px)}
 .askic{width:56px;height:56px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;color:#fb8c00;background:rgba(251,140,0,.15)}
 dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre-line}
 .askb{display:flex;gap:10px}.askb button{flex:1;min-height:48px}
+/* شريط الأقسام: الأيقونة فوق والكتيبة تحت */
+.sub button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;height:auto;min-height:58px;padding:6px 2px;font-size:.8rem;line-height:1.4;text-align:center}
+.sub button .li{width:20px;height:20px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1446,11 +1449,11 @@ const pin={},spin={},aDays=el('input',{type:'number',min:'0'}),aAmt=el('input',{
 const feeInp=n=>pin[n]||(pin[n]=el('input',{type:'number',step:'0.5',min:'0',oninput:e=>e.target.dataset.d='1'}));
 const spInp=n=>spin[n]||(spin[n]=el('input',{type:'number',step:'0.5',min:'0',placeholder:'افتراضي',oninput:()=>autoSaveSp()}));
 function loadPrices(){db.doc('settings/prices').onSnapshot(d=>{
-  if(d.exists()){const x=d.data();for(const k in FEES)delete FEES[k];Object.assign(FEES,DEF_FEES,x.fees||{});ALERTS={days:1,amount:200,attempts:2,...(x.alerts||{})};if(x.dist)DIST={...DIST,...x.dist};distDirty=false;alertDirty=false;for(const n in pin){pin[n].value=FEES[n]??'';delete pin[n].dataset.d}}
+  if(d.exists()){const x=d.data();for(const k in FEES)delete FEES[k];Object.assign(FEES,DEF_FEES,x.fees||{});ALERTS={days:1,amount:200,attempts:2,...(x.alerts||{})};if(x.dist)DIST={...DIST,...x.dist,tiers:(x.dist.tiers||[]).length?x.dist.tiers.map(t=>Array.isArray(t)?t:[t.k,t.p]):DIST.tiers};distDirty=false;alertDirty=false;for(const n in pin){pin[n].value=FEES[n]??'';delete pin[n].dataset.d}}
   if(session||admin)render()},()=>{})}
 async function savePrices(quiet){
   const fees={};Object.values(DELEGATIONS).flat().forEach(n=>{const i=pin[n];fees[n]=i&&i.value!==''?+i.value:FEES[n]});
-  try{await db.doc('settings/prices').set({fees,alerts:{days:+aDays.value||0,amount:+aAmt.value||0,attempts:+aAtt.value||2,volN:+aVolN.value||0,volD:+aVolD.value||0,goal:+aGoal.value||0},dist:readDist()});pMsg.className='s1';pMsg.textContent='تم حفظ الأسعار والتنبيهات.';log('عدّل جدول أسعار التوصيل')}catch(e){pMsg.className='s2';pMsg.textContent='لم يتم الحفظ.'}
+  try{await db.doc('settings/prices').set({fees,alerts:{days:+aDays.value||0,amount:+aAmt.value||0,attempts:+aAtt.value||2,volN:+aVolN.value||0,volD:+aVolD.value||0,goal:+aGoal.value||0},dist:(d=>({...d,tiers:d.tiers.map(([k,p])=>({k,p}))}))(readDist())});pMsg.className='s1';pMsg.textContent='تم حفظ الأسعار والتنبيهات.';tell('✅ تم الحفظ');log('عدّل جدول أسعار التوصيل')}catch(e){pMsg.className='s2';pMsg.textContent='لم يتم الحفظ.';tell('لم يتم الحفظ: '+(e.code||e.message))}
 }
 async function syncPrices(x,prices){if(!x.pin)return;const k=await keyOf(x.name,x.pin);await db.doc('views/'+k+'/items/ok').set({marker:true,logo:x.logo||'',loc:x.dlg||'',prices})}
 function spLoad(){const x=sellers.find(v=>v.id===spSel.value),pr=x&&x.prices||{};Object.values(DELEGATIONS).flat().forEach(n=>{spInp(n).value=pr[n]??''})}
@@ -1711,7 +1714,7 @@ const distFee=(sd,cd)=>{const k=routeKm(sd,cd);return k==null?null:tierFee(k)};
 function kmInfo(sid,d){const sel=sellers.find(x=>x.id===sid);if(!sel||!sel.dlg||!d)return '';const k=routeKm(sel.dlg,d);if(k==null)return '';const bs=DIST.full?kmBetween(DIST.base,sel.dlg):0;return '📏 المسافة التقديرية: '+Math.round(k)+' كم'+(DIST.full&&bs!=null?' (من القاعدة إلى البائع '+Math.round(bs)+' + من البائع إلى الزبون '+Math.round(kmBetween(sel.dlg,d))+')':'')}
 const pFeeInfo=el('small');
 const sGov=el('select',{onchange:()=>setDelegations(sDlg,sGov.value)},new Option('ولاية البائع (مكان جمع البضاعة)',''),...Object.keys(DELEGATIONS).map(x=>new Option(x,x))),sDlg=el('select',{disabled:true},new Option('اختر الولاية أولاً',''));
-const dd=()=>{distDirty=true;autoSave()};
+const dd=()=>{distDirty=true};
 const dBaseG=el('select',{onchange:()=>{setDelegations(dBaseD,dBaseG.value);dd()}},...Object.keys(DELEGATIONS).map(x=>new Option(x,x))),dBaseD=el('select',{onchange:dd}),dFull=el('input',{type:'checkbox',onchange:dd}),dFactor=el('input',{type:'number',step:'0.05',min:'1',oninput:dd}),dOver=el('input',{type:'number',step:'0.5',min:'0',oninput:dd}),dTier=[0,1,2,3].map(()=>[el('input',{type:'number',min:'1',oninput:dd}),el('input',{type:'number',step:'0.5',min:'0',oninput:dd})]);
 const flatD=Object.values(DELEGATIONS).flat(),cA=el('select',{},...flatD.map(x=>new Option('البائع: '+x,x))),cB=el('select',{},...flatD.map(x=>new Option('الزبون: '+x,x))),cOut=el('p',{className:'s1'});
 const calc=()=>{const k=routeKm(cA.value,cB.value);cOut.textContent=k==null?'—':'≈ '+Math.round(k)+' كم → '+money(tierFee(k))};cA.onchange=cB.onchange=calc;
@@ -1734,7 +1737,7 @@ const perStart=k=>{const n=new Date(),Y=n.getFullYear(),M=n.getMonth(),D=n.getDa
 const homePerSel=el('select',{className:'persel',onchange:()=>{homePer=homePerSel.value;renderHome()}},...[['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['6m','آخر 6 أشهر'],['year','آخر سنة']].map(([v,t])=>new Option(t,v)));
 homePerSel.value=homePer;
 const autoSaveSp=()=>{clearTimeout(sT);sT=setTimeout(saveSpecial,700)};
-[aDays,aAmt,aAtt,aVolN,aVolD,aGoal].forEach(i=>i.addEventListener('input',()=>{alertDirty=true;autoSave()}));
+[aDays,aAmt,aAtt,aVolN,aVolD,aGoal].forEach(i=>i.addEventListener('input',()=>{alertDirty=true}));
 const fin=p=>!admin&&!!session&&session.role==='driver'&&(p.status===1||p.status===2);
 const hideShare=t=>(!admin&&session&&session.role!=='driver')?String(t).replace(/\s*\(حصته[^)]*\)/,''):t;
 function pwField(input){return el('div',{className:'pw'},input,el('button',{type:'button',className:'eye',ariaLabel:'إظهار أو إخفاء',textContent:'👁',onclick:()=>{input.type=input.type==='password'?'text':'password'}}))}
@@ -1847,8 +1850,8 @@ function tell(text){return dialogBox(text,'حسنًا',false)}
 /* ===== التصميم الموحّد ===== */
 const openMore=new Set();
 function moreBox(id,nodes){const d=el('details',{className:'more',open:openMore.has(id)},el('summary',{textContent:'المزيد'}),...nodes);d.addEventListener('toggle',()=>d.open?openMore.add(id):openMore.delete(id));return d}
-const IP={out:'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',ruler:'M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l2 2M13 5l2 2',ok:'M5 12l5 5L20 7',x:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',minus:'M5 12h14',truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',box:'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',money:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6',phone:'M5 4h4l2 5-3 2a11 11 0 005 5l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2',chat:'M4 5h16v11H9l-5 4z',user:'M12 12a4 4 0 100-8 4 4 0 000 8M4 21a8 8 0 0116 0',home:'M3 11l9-8 9 8M5 10v10h14V10',pin:'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11M12 12a2 2 0 100-4 2 2 0 000 4',clock:'M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2',warn:'M12 3l10 18H2zM12 10v4M12 17v1',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',doc:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',search:'M11 18a7 7 0 100-14 7 7 0 000 14M16 16l5 5',down:'M12 4v11M7 10l5 5 5-5M5 20h14',edit:'M4 20l4-1L19 8l-3-3L5 16z',camera:'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 100-6 3 3 0 000 6',bell:'M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4',loop:'M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5',dot:'M12 15a3 3 0 100-6 3 3 0 000 6'};
-const EM={};Object.entries({ok:'✅☑👌🎉',x:'✖❌✕🚫🗑',plus:'➕',minus:'➖',truck:'🚚🛵🏍',box:'📦🗄🧰',money:'💵💰💳👛💲💸💎',phone:'📞',chat:'💬👋',user:'👤👁',home:'🏠🏪🏢',pin:'📍🗺',clock:'⏳🕒🕘🗓',warn:'⚠🔴',chart:'📊📈🧮🏆🥇🎯🏁',doc:'🧾📋📜📄📒📝🖨💾',search:'🔎',down:'⬇📥',edit:'✏',camera:'📷',bell:'🔔',out:'🚪',ruler:'📏',loop:'🔁',dot:'🔑🔗📤⚖🏷💛✨🪐➤☐'}).forEach(([k,v])=>[...v].forEach(c=>EM[c]=k));
+const IP={store:'M4 9l2-5h12l2 5M4 9a2.700 2.700 0 005.300 0 2.700 2.700 0 005.400 0 2.700 2.700 0 005.300 0M5 12v8h14v-8M10 20v-5h4v5',moto:'M6 19a3 3 0 100-6 3 3 0 000 6M18 19a3 3 0 100-6 3 3 0 000 6M6 16h6l3-6h-4M15 10l-1-4h3M15 10l3 6',out:'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',ruler:'M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l2 2M13 5l2 2',ok:'M5 12l5 5L20 7',x:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',minus:'M5 12h14',truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',box:'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',money:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6',phone:'M5 4h4l2 5-3 2a11 11 0 005 5l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2',chat:'M4 5h16v11H9l-5 4z',user:'M12 12a4 4 0 100-8 4 4 0 000 8M4 21a8 8 0 0116 0',home:'M3 11l9-8 9 8M5 10v10h14V10',pin:'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11M12 12a2 2 0 100-4 2 2 0 000 4',clock:'M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2',warn:'M12 3l10 18H2zM12 10v4M12 17v1',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',doc:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',search:'M11 18a7 7 0 100-14 7 7 0 000 14M16 16l5 5',down:'M12 4v11M7 10l5 5 5-5M5 20h14',edit:'M4 20l4-1L19 8l-3-3L5 16z',camera:'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 100-6 3 3 0 000 6',bell:'M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4',loop:'M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5',dot:'M12 15a3 3 0 100-6 3 3 0 000 6'};
+const EM={};Object.entries({ok:'✅☑👌🎉',x:'✖❌✕🚫🗑',plus:'➕',minus:'➖',truck:'🚚',moto:'🛵🏍',box:'📦🗄🧰',money:'💵💰💳👛💲💸💎',phone:'📞',chat:'💬👋',user:'👤👁',home:'🏠',store:'🏪🏢',pin:'📍🗺',clock:'⏳🕒🕘🗓',warn:'⚠🔴',chart:'📊📈🧮🏆🥇🎯🏁',doc:'🧾📋📜📄📒📝🖨💾',search:'🔎',down:'⬇📥',edit:'✏',camera:'📷',bell:'🔔',out:'🚪',ruler:'📏',loop:'🔁',dot:'🔑🔗📤⚖🏷💛✨🪐➤☐'}).forEach(([k,v])=>[...v].forEach(c=>EM[c]=k));
 const ER=new RegExp('('+Object.keys(EM).join('|')+')\uFE0F?','u');
 function icons(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),l=[];if(root.nodeType===3)l.push(root);else while(w.nextNode())l.push(w.currentNode);
   for(const n of l){if(!ER.test(n.nodeValue)||!n.parentElement||n.parentElement.closest('option,textarea,script,style,.msg'))continue;
