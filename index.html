@@ -648,7 +648,7 @@ function renderStats(){
   const css=(e,s)=>(e.style.cssText=s,e);
   const panel=(title,...k)=>box('panel',el('h2',{textContent:title}),...k);
   const bar=(label,value,parts)=>box('brow',box('bhead',txt('',label),txt('',value)),box('track',...parts.map(([w,c])=>css(box(''),'width:'+w+'%;background:'+c))));
-  const fees=a=>a.reduce((t,p)=>t+(+p.fee||0)-(+p.dfee||0),0);
+  const fees=a=>a.reduce((t,p)=>t+(+p.fee||0)-(+p.dfee||0),0),rs=(a,from=0,to=Infinity)=>a.reduce((t,p)=>p.returned&&(p.retAt||0)>=from&&(p.retAt||0)<to?t+retShare(p):t,0);
   const pick=el('select',{onchange:()=>{statSeller=pick.value;renderStats()}},new Option('الإحصاء الجملي (كل البائعين)',''),...sellers.map(s=>new Option(s.name,s.id)));
   pick.value=statSeller;
   const l=parcels.filter(p=>!statSeller||p.seller===statSeller);
@@ -657,7 +657,7 @@ function renderStats(){
   const perSel=el('select',{className:'persel',onchange:()=>{statPeriod=perSel.value;renderStats()}},...[['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['6m','آخر 6 أشهر'],['year','آخر سنة']].map(([v,t])=>new Option(t,v)));
   perSel.value=statPeriod;
   const doneIn=done.filter(p=>(p.doneAt||p.at)>=PER[statPeriod].getTime());
-  const hero=box('',box('hero',box('',txt('','💰 دخل الشركة من التوصيل'),perSel,txt('big',money(fees(doneIn)))),box('',txt('mid',money(fees(by(l,3,6,0,9)))),txt('','متوقع من الطرود قيد التنفيذ'))),
+  const hero=box('',box('hero',box('',txt('','💰 دخل الشركة من التوصيل'),perSel,txt('big',money(fees(doneIn)+rs(l,PER[statPeriod].getTime()))),txt('','مع نصف رسوم الإرجاع')),box('',txt('mid',money(fees(by(l,3,6,0,9)))),txt('','متوقع من الطرود قيد التنفيذ'))),
     box('panel second',box('bhead',txt('','🎯 نسبة نجاح التوصيل'),txt('mid',rate+'%')),box('track',css(box(''),'width:'+rate+'%;background:'+COL[4])),txt('note','قيمة الطرود الموصَلة: '+money(sum(done)))));
   const kpi=(n,t)=>box('kpi',el('b',{textContent:n}),t);
   let at=0;
@@ -676,13 +676,13 @@ function renderStats(){
     panel('📈 الطرود الموصَلة (آخر 14 يومًا)',chart14(l),el('small',{textContent:'عدد الطرود الموصَلة في كل يوم'})),
     (()=>{const cs=cashSplit(l),tot=cs.exec+cs.driver+cs.admin+cs.paid;
       return panel('💵 مسار الكاش',bar('قيد التنفيذ (مع الموزع ولم يُوصَل بعد)',money(cs.exec),[[pct(cs.exec,tot),COL[0]]]),bar('وُصِّل والمال عند الموزع',money(cs.driver),[[pct(cs.driver,tot),COL[1]]]),bar('وُصِّل والمال عند الإدارة (البائع لم يُخلَّص)',money(cs.admin),[[pct(cs.admin,tot),'#2ec4b6']]),bar('وُصِّل وخُلِّص البائع',money(cs.paid),[[pct(cs.paid,tot),COL[4]]]))})(),
-    panel('حصة الشركة والموزعين',box('kpis',kpi(money(fees(done)),'حصة الشركة (صافي)'),kpi(money(done.reduce((t,p)=>t+(+p.dfee||0),0)),'حصة الموزعين'),kpi(money(done.reduce((t,p)=>t+(+p.fee||0),0)),'إجمالي التوصيل'),kpi(money(monthExp()),'مصاريف هذا الشهر'))),
+    panel('حصة الشركة والموزعين',box('kpis',kpi(money(fees(done)+rs(l)),'حصة الشركة (صافي)'),kpi(money(done.reduce((t,p)=>t+(+p.dfee||0),0)+rs(l)),'حصة الموزعين'),kpi(money(rs(l)*2),'رسوم الإرجاع (الجملة)'),kpi(money(done.reduce((t,p)=>t+(+p.fee||0),0)),'إجمالي التوصيل'),kpi(money(monthExp()),'مصاريف هذا الشهر'))),
     (()=>{const z={};l.forEach(p=>{const k=p.delegation||p.address||'غير محددة';(z[k]=z[k]||{n:0,bad:0});z[k].n++;if(p.status===2)z[k].bad++});
       const top=Object.entries(z).sort((a,b)=>b[1].n-a[1].n).slice(0,6),mx=top[0]?top[0][1].n:1;
       return panel('📍 أكثر المناطق طلبًا',...(top.length?top.map(([k,v])=>bar(k+' · '+v.n+' طرد','رجوع '+pct(v.bad,v.n)+'%',[[pct(v.n,mx),'#8b7bff']])):[el('p',{className:'note',textContent:'لا توجد بيانات.'})]))})(),
     (()=>{const dv=l.filter(p=>p.status===1&&p.doneAt),av=dv.length?dv.reduce((t,p)=>t+deliveryMs(p),0)/dv.length:0,h=av/36e5;
       const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime(),m1=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
-      const inc=(a,b)=>fees(parcels.filter(p=>p.status===1&&(p.doneAt||p.at)>=a&&(p.doneAt||p.at)<b)),cnt=(a,b)=>parcels.filter(p=>p.at>=a&&p.at<b).length;
+      const inc=(a,b)=>fees(parcels.filter(p=>p.status===1&&(p.doneAt||p.at)>=a&&(p.doneAt||p.at)<b))+rs(parcels,a,b),cnt=(a,b)=>parcels.filter(p=>p.at>=a&&p.at<b).length;
       const i0=inc(m0,Infinity),i1=inc(m1,m0),c0=cnt(m0,Infinity),c1=cnt(m1,m0),d=(a,b)=>b?(a>=b?'▲ ':'▼ ')+Math.abs(Math.round((a-b)*100/b))+'%':'—';
       return panel('📈 مقارنة بالشهر الفارط',box('kpis',kpi(money(i0)+' ('+d(i0,i1)+')','دخل الشركة هذا الشهر'),kpi(c0+' ('+d(c0,c1)+')','طرود هذا الشهر'),kpi(dv.length?(h<1?Math.round(h*60)+' د':h>=48?(h/24).toFixed(1)+' يوم':h.toFixed(1)+' س'):'—','المعدل العام لزمن التسليم ('+dv.length+' طرد)')))})(),
     (()=>{const a=Date.now()-7*864e5,rk=drivers.map(d=>({d,n:parcels.filter(p=>p.driver===d.id&&p.status===1&&(p.doneAt||p.at)>=a).length})).sort((x,y)=>y.n-x.n),mx=rk[0]?Math.max(1,rk[0].n):1;
@@ -692,7 +692,7 @@ function renderStats(){
     panel('الطرود المضافة خلال آخر 14 يومًا',chart),
     panel('حسب البائع',...(ranked.length?ranked.map(({s,a,v},k)=>box('seller',
       bar((k+1)+'. '+s.name,money(v),ORDER.map(i=>[a.length?by(a,i).length*100/a.length:0,COL[i]])),
-      txt('note',a.length+' طرد، موصَلة '+by(a,1,4).length+'، ملغاة '+by(a,2,5).length+'، لم يتم خلاص البائع '+money(sum(by(a,1)))+'، دخل التوصيل '+money(fees(by(a,1,4)))))):[empty])),
+      txt('note',a.length+' طرد، موصَلة '+by(a,1,4).length+'، ملغاة '+by(a,2,5).length+'، لم يتم خلاص البائع '+money(sum(by(a,1)))+'، دخل التوصيل '+money(fees(by(a,1,4))+rs(a))))):[empty])),
     panel('أسباب الإلغاء',...(lost.length?Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([r,n])=>bar(r,n,[[pct(n,lost.length),COL[2]]])):[txt('note','لا توجد طرود ملغاة.')])));
 }
 function ownerShell(){
@@ -1574,7 +1574,7 @@ function returnsModal(s){
   const l=parcels.filter(p=>p.seller===s.id&&p.status===2&&!p.returned),pick=new Set(l.map(p=>p.id));
   const fees={},rows=l.map(p=>{const cb=el('input',{type:'checkbox',checked:true,onchange:()=>{cb.checked?pick.add(p.id):pick.delete(p.id)}}),fi=el('input',{type:'number',step:'0.001',min:'0',placeholder:'رسوم الإرجاع',style:'width:110px;min-height:34px',oninput:()=>{fees[p.id]=+fi.value||0}});return el('label',{className:'prow'},el('span',{textContent:p.item+' · '+(p.client||'')+(p.reason?' — '+p.reason:'')}),el('span',{style:'display:flex;gap:6px;align-items:center'},fi,cb))});
   openModal('مخزن الإرجاع — '+(s.company||s.name)+' ('+l.length+')',l.length?[...rows,el('button',{className:'main',style:'width:100%;margin-top:10px',textContent:'↩️ تسليم المحدّد للبائع + وصل إرجاع',onclick:async e=>{
-    const sel=l.filter(p=>pick.has(p.id));if(!sel.length)return;e.target.disabled=true;
+    const sel=l.filter(p=>pick.has(p.id));if(!sel.length)return;if(!sel.every(p=>fees[p.id]>0)){alert('لازم تدخّل رسوم الإرجاع لكل طرد محدّد');return}e.target.disabled=true;
     for(const p of sel)await save({...p,returned:true,rfee:fees[p.id]||0},false,{silent:true});
     await saveDoc(s,{type:'return',no:nextNo('RT-','return'),sid:s.id,company:s.company||'',seller:s.name,at:Date.now(),total:sel.reduce((t,p)=>t+(fees[p.id]||0),0),items:sel.map(p=>({code:p.code||'',item:p.item,client:p.client||'',reason:p.reason||'',fee:fees[p.id]||0}))},'وصل إرجاع للبائع '+(s.company||s.name))}})]:[el('p',{className:'note',textContent:'لا توجد طرود مُرجَعة في المخزن.'})]);
 }
@@ -1792,7 +1792,7 @@ function retInfo(p){
 }
 function askRfee(list,cb){
   const m={},rows=list.map(p=>{const i=el('input',{type:'number',step:'0.001',min:'0',placeholder:'0.000'});i.oninput=()=>{m[p.id]=+i.value||0;note.textContent=list.length===1?(m[p.id]>0?'الموزع: '+money(m[p.id]/2)+' · الشركة: '+money(m[p.id]/2):''):''};return el('label',{},p.item+' — رسوم الإرجاع (دينار)',i)}),note=el('small');
-  openModal('رسوم الإرجاع',[el('div',{className:'form'},el('small',{textContent:'تُقسَّم الرسوم مناصفةً بين الموزع والشركة، وتظهر في كل الحسابات وتُخصم من مستحقات البائع.'}),...rows,note,el('button',{className:'main',textContent:'✅ تأكيد الإرجاع',onclick:()=>cb(m)}))]);
+  openModal('رسوم الإرجاع',[el('div',{className:'form'},el('small',{textContent:'تُقسَّم الرسوم مناصفةً بين الموزع والشركة، وتظهر في كل الحسابات وتُخصم من مستحقات البائع.'}),...rows,note,el('button',{className:'main',textContent:'✅ تأكيد الإرجاع',onclick:()=>{if(!list.every(p=>m[p.id]>0)){note.textContent='⚠️ لازم تدخّل رسوم الإرجاع (أكبر من 0)';return}cb(m)}}))]);
 }
 /* تحديث الشاشة المفتوحة عند وصول تغيير، دون مقاطعة الكتابة */
 let liveT;
