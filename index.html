@@ -389,6 +389,8 @@ html,body,body *{touch-action:pan-x pan-y}
 .form.trk>p:empty,.form.trk>div:empty{display:none}
 .sheet{z-index:1000!important}.sheetback{display:none;position:fixed;inset:0;z-index:999;touch-action:none}
 .sheet:not([hidden])~.sheetback{display:block}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html:has(.sheet:not([hidden])),body:has(.sheet:not([hidden])){overflow:hidden!important;overscroll-behavior:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
