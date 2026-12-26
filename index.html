@@ -1177,7 +1177,8 @@ function drawBell(){
   const who=me(),list=who?store.get('liv:n:'+who)?.list||[]:[],n=list.filter(x=>!x.read).length;
   bellBtn.hidden=!who;bellBtn.textContent='🔔';bellBtn.dataset.n=n||'';
   if(!who)sheet.hidden=true;
-  sheet.replaceChildren(el('h2',{textContent:'الإشعارات'}),...(list.length?list.map(x=>el('div',{className:'note-item'+(x.read?'':' new'),onclick:()=>{sheet.hidden=true;if(!x.to)return;if(admin){page=x.to;trackSub='list'}else if(session&&session.role==='driver')dTab=x.to;else sPage=x.to;render();scrollTo(0,0)}},x.t,el('small',{textContent:new Date(x.at).toLocaleString('fr-TN')}))):[el('p',{className:'note',textContent:'لا توجد إشعارات.'})]));
+  const sig=JSON.stringify([who,list]);if(sheet.dataset.sig!==sig) // لا يُعاد بناء القائمة أثناء التمرير إلا إذا تغيّرت
+    (sheet.dataset.sig=sig,sheet).replaceChildren(el('h2',{textContent:'الإشعارات'}),...(list.length?list.map(x=>el('div',{className:'note-item'+(x.read?'':' new'),onclick:()=>{sheet.hidden=true;if(!x.to)return;if(admin){page=x.to;trackSub='list'}else if(session&&session.role==='driver')dTab=x.to;else sPage=x.to;render();scrollTo(0,0)}},x.t,el('small',{textContent:new Date(x.at).toLocaleString('fr-TN')}))):[el('p',{className:'note',textContent:'لا توجد إشعارات.'})]));
 }
 let chatStop=null,chatKey=null;
 const chatBox=el('div',{className:'chat'});
