@@ -368,6 +368,13 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .sub.finbar{position:sticky;top:calc(var(--hh,64px) + var(--st,52px) + 10px);z-index:7;width:86%;margin-inline:auto}
 .backtip{position:fixed;inset:auto 0 90px;margin:auto;width:max-content;max-width:90%;background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:99;pointer-events:none}
 .netlock{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:var(--bg,#111);color:var(--ink,#13262f)}.netlock[hidden]{display:none}
+/* كل بطاقات الطرود بنفس الارتفاع */
+.row.compact{height:96px!important;box-sizing:border-box;overflow:hidden;padding-block:6px!important}
+.row.compact .l{display:flex;flex-wrap:wrap;gap:2px 4px;align-content:center;max-height:100%;overflow:hidden}
+.row.compact .l>strong,.row.compact .l>small{flex:0 0 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.compact .l>span{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:3px;width:auto!important;margin:0!important;padding:0 6px!important;min-height:0!important;font-size:.68rem!important;line-height:1.6;white-space:nowrap;max-width:100%;overflow:hidden}
+.row.compact .l>span .ei{width:12px;height:12px}
+.row.compact .mini-act{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1924,13 +1931,13 @@ qPhone.addEventListener('change',()=>{
 const card2=card;
 card=function(p,edit){
   const r=card2(p,edit);
-  if(role()==='driver'&&isOpen(p)){
-    const d=el('input',{type:'date',min:isoDay(),value:pp()[p.id]||'',onclick:e=>e.stopPropagation(),onchange:()=>postpone(p,d.value)});
-    r.append(el('div',{className:'acts'},btn('⬆️ أولًا',()=>keep('liv:ord',ord(),p.id,Date.now())),el('label',{onclick:e=>e.stopPropagation()},'📅 أجّل إلى',d),...(postponed(p)?[btn('إلغاء التأجيل',()=>postpone(p,''))]:[])));
-  }
-  if(role()==='seller')r.append(btn('🔁 تكرار',()=>{
+  if(role()==='driver'&&isOpen(p))r.append(btn('⋯',()=>{
+    const d=el('input',{type:'date',min:isoDay(),value:pp()[p.id]||'',onchange:()=>{closeModal();postpone(p,d.value)}});
+    openModal(p.item,[el('div',{className:'form'},btn('⬆️ أولًا',()=>{closeModal();keep('liv:ord',ord(),p.id,Date.now())}),el('label',{},'📅 أجّل إلى',d),...(postponed(p)?[btn('إلغاء التأجيل',()=>{closeModal();postpone(p,'')})]:[]))]);
+  },'mini-act'));
+  if(role()==='seller')r.append(btn('🔁',()=>{
     sPage='orders';sSub='add';render();qItem.value=p.item||'';qPay.value=p.pay||'cash';qPay.dispatchEvent(new Event('change'));qPrice.value=p.pay==='online'?'':p.price;fillQuick(p);scrollTo(0,0);
-  }));
+  },'mini-act'));
   return r;
 };
 async function postpone(p,date){
