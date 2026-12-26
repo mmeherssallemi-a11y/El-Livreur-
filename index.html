@@ -367,6 +367,7 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .gsearch{width:85%;margin-inline:auto;padding:8px}.gsearch input{width:100%}
 .sub.finbar{position:sticky;top:calc(var(--hh,64px) + var(--st,52px) + 10px);z-index:7;width:86%;margin-inline:auto}
 .backtip{position:fixed;inset:auto 0 90px;margin:auto;width:max-content;max-width:90%;background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:99;pointer-events:none}
+.netlock{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:var(--bg,#111);color:var(--ink,#13262f)}.netlock[hidden]{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1883,8 +1884,22 @@ function icons(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT
     n.replaceWith(...n.nodeValue.split(new RegExp(ER,'gu')).map(t=>{if(!EM[t])return t;const g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox','0 0 24 24');g.setAttribute('class','li');g.innerHTML='<path d="'+IP[EM[t]]+'"/>';return g}))}}
 new MutationObserver(m=>m.forEach(x=>x.type==='characterData'?icons(x.target):x.addedNodes.forEach(icons))).observe(document.body,{childList:true,subtree:true,characterData:true});
 icons(document.body);
-const netBar=el('div',{className:'netbar',textContent:'⚠️ لا يوجد اتصال — التغييرات تُرسل عند رجوع الشبكة',hidden:navigator.onLine});
-document.body.append(netBar);addEventListener('online',()=>netBar.hidden=true);addEventListener('offline',()=>netBar.hidden=false);
+/* قفل التطبيق عندما لا يوجد إنترنت فعلي */
+const netBar=el('div',{className:'netlock',hidden:navigator.onLine},el('b',{textContent:'📡 لا يوجد اتصال بالإنترنت'}),el('p',{textContent:'تحقّق من الشبكة أو من رصيد الإنترنت. يعود التطبيق تلقائيًا.'}),el('button',{className:'main',textContent:'إعادة المحاولة',onclick:()=>netCheck()}));
+document.body.append(netBar);
+function netLock(down){netBar.hidden=!down;for(const x of document.body.children)if(x!==netBar)x.inert=down;if(down)document.activeElement?.blur()}
+let netBusy=false,netFails=0;
+async function netCheck(){
+  if(netBusy||document.hidden)return;netBusy=true;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);
+  try{await fetch('https://firestore.googleapis.com/?ping='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});netFails=0;netLock(false)}
+  catch(e){if(++netFails>1||!netBar.hidden)netLock(true);else setTimeout(netCheck,1500)}
+  finally{clearTimeout(t);netBusy=false}
+}
+addEventListener('online',netCheck);addEventListener('offline',()=>netLock(true));
+document.addEventListener('visibilitychange',netCheck);
+setInterval(netCheck,10000);netLock(!navigator.onLine);netCheck();
+
 let saved=store.get('liv:login');
 if(saved&&saved.key)watch(saved.name,saved.key);
 render();
