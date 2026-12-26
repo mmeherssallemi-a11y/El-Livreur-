@@ -1809,6 +1809,9 @@ setTimeout(()=>{if(booting){booting=false;render()}},7000);
 const navDone={};
 document.addEventListener('click',e=>{
   if(!history.state?.liv)history.pushState({liv:1},'');
+  if(e.target.closest?.('.tabs button')){ // كل صفحة من الأسفل تفتح على تبويبها الأول
+    trackSub=sSub=sellerSub=driverSub='list';statSub='stats';dDone='ok';arcKind=4;logMode='all';filter=-1;
+  }
   if(e.target.closest?.('.tabs button,.sub button,.tiles>*'))setTimeout(()=>scrollTo({top:0,behavior:'instant'}),0);
 },true);
 addEventListener('popstate',e=>{
