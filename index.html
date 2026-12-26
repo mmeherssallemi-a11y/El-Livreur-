@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>EL Livreur - الليفرور</title>
 <meta name="claude:search" content="تطبيق لمتابعة توصيل البضائع: تسجيل البائعين وطرودهم، وحالة كل طرد (في الطريق، تم التوصيل، ملغى). يرى كل بائع طروده فقط.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -375,6 +375,8 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .row.compact .l>span{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:3px;width:auto!important;margin:0!important;padding:0 6px!important;min-height:0!important;font-size:.68rem!important;line-height:1.6;white-space:nowrap;max-width:100%;overflow:hidden}
 .row.compact .l>span .ei{width:12px;height:12px}
 .row.compact .mini-act{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
+html,body,body *{touch-action:pan-x pan-y}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.duo>.panel{margin:0;padding:10px;min-width:0;text-align:center}.duo .big2{font-size:1.25rem;white-space:nowrap}.duo small{display:block;font-size:.72rem;line-height:1.4}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1002,7 +1004,7 @@ function moneyPanel(){
   const del=session.items.filter(p=>p.status===1||p.dstatus===1),deps=(session.ledger?.deps||[]).slice().sort((a,b)=>b.at-a.at);
   const a=sumOf(del,'cash')-sumOf(deps,'a'),b=sumOf(del,'fee')-sumOf(del,'dfee')-sumOf(deps,'b');
   const box=(t,v,n)=>el('div',{className:'panel'},el('small',{textContent:t}),el('div',{className:'big2',textContent:money(Math.max(0,v))}),el('small',{textContent:n}));
-  return el('div',{},box('💵 المبلغ الذي تسلّمه للإدارة',Math.max(0,a)+Math.max(0,b),'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del.filter(p=>(p.doneAt||p.dat||p.at)>(deps[0]?.at||0)),'dfee'),'منذ آخر إيداع — المجموع الجملي في صفحة حسابي'),...(()=>{const rr=session.items.filter(p=>!p.rdPaid).reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
+  return el('div',{},el('div',{className:'duo'},box('💵 المبلغ الذي تسلّمه للإدارة',Math.max(0,a)+Math.max(0,b),'يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه'),box('🏍️ حصتي من التوصيل',sumOf(del.filter(p=>(p.doneAt||p.dat||p.at)>(deps[0]?.at||0)),'dfee'),'منذ آخر إيداع — المجموع الجملي في صفحة حسابي')),...(()=>{const rr=session.items.filter(p=>!p.rdPaid).reduce((t,p)=>t+retShare(p),0);return rr>0?[box('↩️ حصتي من رسوم الإرجاع',rr,'نصف رسوم الإرجاع، تستحقها من الشركة')]:[]})(),
     earnPanel(session.items),
     el('h2',{textContent:'سجل المعاملات'}),...txLog(session.items,deps,(session.ledger&&session.ledger.adj)||[]));
 }
@@ -2049,6 +2051,9 @@ function feeModal(){
 }
 const sellerHome3=sellerHome;
 sellerHome=function(){return [...sellerHome3(),el('div',{className:'acts'},btn('💰 كشف فلوسي',moneyModal),btn('📈 نسبة النجاح',successModal),btn('📦 منتجاتي',catModal),btn('🧮 حاسبة التوصيل',feeModal))]};
+/* منع الزوم (iOS وعجلة الفأرة) */
+for(const t of ['gesturestart','gesturechange','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 let saved=store.get('liv:login');
 if(saved&&saved.key)watch(saved.name,saved.key);
 render();
