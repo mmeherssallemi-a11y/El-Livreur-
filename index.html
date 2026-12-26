@@ -1939,8 +1939,9 @@ async function postpone(p,date){
 const driverHome2=driverHome;
 driverHome=function(){
   const l=session.items,done=l.filter(p=>p.status===1&&(p.doneAt||p.at)>=dStart(Date.now())),later=l.filter(p=>isOpen(p)&&postponed(p)).length;
-  return [].concat(driverHome2(),el('div',{className:'panel'},el('h2',{textContent:'🧾 ملخص اليوم'}),
+  const home=driverHome2();home.append(el('div',{className:'panel'},el('h2',{textContent:'🧾 ملخص اليوم'}),
     el('p',{textContent:'وصّلت: '+done.length+' · كاش محصَّل: '+money(addUp(done,'cash'))+' · حصتك: '+money(addUp(done,'dfee'))+(later?' · مؤجَّلة: '+later+' (تظهر بالبحث)':'')})));
+  return home;
 };
 const sellerHome2=sellerHome;
 sellerHome=function(){
