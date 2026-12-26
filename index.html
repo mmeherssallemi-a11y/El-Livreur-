@@ -2064,6 +2064,11 @@ sellerHome=function(){return [...sellerHome3(),el('div',{className:'acts'},btn('
 /* منع الزوم (iOS وعجلة الفأرة) */
 for(const t of ['gesturestart','gesturechange','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+/* الضغط خارج نافذة الإشعارات يغلقها فقط، دون تنفيذ ما تحته */
+addEventListener('click',e=>{
+  if(sheet.hidden||sheet.contains(e.target)||bellBtn.contains(e.target))return;
+  sheet.hidden=true;e.preventDefault();e.stopPropagation();
+},true);
 let saved=store.get('liv:login');
 if(saved&&saved.key)watch(saved.name,saved.key);
 render();
