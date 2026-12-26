@@ -717,7 +717,7 @@ function renderStats(){
   const reasons={};lost.forEach(p=>{const r=p.reason||'بدون سبب';reasons[r]=(reasons[r]||0)+1});
   const ranked=sellers.filter(s=>!statSeller||s.id===statSeller).map(s=>{const a=allParcels().filter(p=>p.seller===s.id);return{s,a,v:sum(by(a,1,4))}}).sort((a,b)=>b.v-a.v);
   const empty=txt('note','لا توجد بيانات بعد.');
-  statBox.replaceChildren(pick,hero,
+  statBox.replaceChildren(pick,hero,...(ALERTS.goal>0?[goalPanel()]:[]),
     box('kpis',kpi(l.length,'كل الطلبات'),kpi(done.length,'طرود موصَلة'),kpi(by(l,3,6,0,9).length,'قيد التنفيذ'),kpi(lost.length,'طرود ملغاة'),kpi(by(l,2).length,'ملغاة لم تعد للتاجر')),
     panel('طريقة الخلاص',box('kpis',kpi(money(done.reduce((t,p)=>t+(+p.cash||0),0)),'كاش من الطرود الموصَلة'),kpi(money(cashSplit(l).exec),'كاش قيد التنفيذ'),kpi(l.filter(p=>p.pay==='cash').length,'طرود كاش'),kpi(l.filter(p=>p.pay==='online').length,'طرود أونلاين'))),
     panel('📈 الطرود الموصَلة (آخر 14 يومًا)',chart14(l),el('small',{textContent:'عدد الطرود الموصَلة في كل يوم'})),
@@ -967,7 +967,7 @@ function openModal(title,nodes,make){
 addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 const TILES=[['wait','⏳','في الانتظار',a=>a.filter(p=>p.status===3)],['way','🚚','في الطريق',a=>a.filter(p=>p.status===0)],['done','✅','وصلت اليوم',a=>a.filter(p=>p.status===1&&today(p.doneAt))],
   ['free','🛵','دون موزع',a=>a.filter(p=>p.status===3&&!p.driver)],['share','🏢','حصة الشركة من التوصيل',a=>a.filter(p=>p.status===1)],['cash','💵','كاش قيد التنفيذ',a=>a.filter(p=>p.driver&&(p.status===0||p.status===3))],['dues','💰','مستحقات البائعين',a=>a.filter(p=>p.status===1&&!p.paid)]];
-function renderHome(){renderHome0();try{const g=homeBox.querySelector('.tiles');if(g&&g.children.length>4)g.after(moreBox('home',[el('div',{className:'tiles'},...[...g.children].slice(4))]));const f=homeBox.firstChild;if(f){f.after(attentionPanel());f.after(searchBox);if(ALERTS.goal>0)f.after(goalPanel());const m=homeBox.querySelector('.more');f.after(...[g,trackBox,m].filter(Boolean))}}catch(e){}}
+function renderHome(){renderHome0();try{const g=homeBox.querySelector('.tiles');if(g)[...g.children].slice(4).forEach(x=>x.remove());const f=homeBox.firstChild;if(f){f.after(attentionPanel());f.after(searchBox);f.after(...[g,trackBox].filter(Boolean))}}catch(e){}}
 function renderHome0(){
   const done=parcels.filter(p=>p.status===1&&today(p.doneAt)),wait=parcels.filter(p=>reports[p.id]&&reports[p.id].dstatus!==p.status),free=parcels.filter(p=>p.status===3&&!p.driver);
   const total=(l,f)=>money(l.reduce((t,p)=>t+(+p[f]||0),0));
