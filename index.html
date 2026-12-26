@@ -377,6 +377,12 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .row.compact .mini-act{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center}
 html,body,body *{touch-action:pan-x pan-y}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.duo>.panel{margin:0;padding:10px;min-width:0;text-align:center}.duo .big2{font-size:1.25rem;white-space:nowrap}.duo small{display:block;font-size:.72rem;line-height:1.4}
+.tiles.stiles{gap:6px!important;margin-block:6px!important}
+.tiles.stiles>*{min-height:0!important;height:64px!important;padding:4px 2px!important;gap:0!important;border-radius:14px!important;overflow:hidden;box-sizing:border-box}
+.tiles.stiles>* .ei{width:15px!important;height:15px!important}
+.tiles.stiles>* i{font-size:.85rem!important;line-height:1!important;margin:0!important}
+.tiles.stiles>* b{font-size:.9rem!important;line-height:1.2!important;margin:0!important}
+.tiles.stiles>* span{font-size:.6rem!important;line-height:1.15!important;margin:0!important}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1114,7 +1120,7 @@ function sellerHomeX(){
   const G=[['⏳','في الانتظار',p=>p.status===3],['✅','تم التوصيل',p=>p.status===1],['🚚','في الطريق',p=>p.status===0],['🛵','المال عند الموزع',p=>kind(p)===1&&!atAdmin(p)],['💰','المال عند الإدارة',p=>kind(p)===1&&atAdmin(p)],['✅','مُسدَّدة',p=>kind(p)===4],['✖️','ملغاة',p=>p.status===2]];
   const pend=myReqs.filter(q=>q.state==='pending').length;
   return [el('div',{className:'hero'},el('div',{},el('div',{textContent:'أموالك عند الإدارة (تنتظر الخلاص)'}),el('div',{className:'big',textContent:pr(hold)}),el('small',{textContent:'عند الموزع (لم تُسلَّم للإدارة بعد): '+pr(atDrv)})),el('div',{},el('div',{textContent:'تم خلاصها'}),el('div',{className:'mid',textContent:pr(paid)}))),
-    el('div',{className:'tiles'},...G.map(([i,t,f])=>tile(i,it.filter(f).length,t,()=>{const l=it.filter(f);openModal(t+' ('+l.length+')',l.length?l.map(p=>card(p)):[el('p',{className:'note',textContent:'لا توجد طرود.'})])})),tile('➕',pend,'طلبات بانتظار الموافقة',()=>{sPage='orders';sSub='add';render()}))];
+    el('div',{className:'tiles stiles'},...G.map(([i,t,f])=>tile(i,it.filter(f).length,t,()=>{const l=it.filter(f);openModal(t+' ('+l.length+')',l.length?l.map(p=>card(p)):[el('p',{className:'note',textContent:'لا توجد طرود.'})])})),tile('➕',pend,'طلبات بانتظار الموافقة',()=>{sPage='orders';sSub='add';render()}))];
 }
 function sellerHome(){const rd=session.items.filter(p=>p.returned&&+p.rfee>0&&!p.rfeeSettled).reduce((t,p)=>t+p.rfee,0);return [...sellerHomeX(),...(rd>0?[el('div',{className:'ctinfo',style:'--c:#d64545',textContent:'↩️ رسوم الإرجاع المستحقة عليك: '+money(rd)+' (تُخصم من مستحقاتك عند الخلاص)'})]:[]),el('button',{className:'main',style:'width:100%;margin:10px 0',textContent:'📄 كشف حسابي',onclick:()=>statement(session.items,session.name)}),el('button',{style:'width:100%;margin-bottom:10px',textContent:'🧾 وصولاتي ('+myReceipts.length+')',onclick:()=>openModal('وصولات الخلاص',myReceipts.length?myReceipts.map(x=>el('div',{className:'logrow',style:'cursor:pointer',onclick:()=>showReceipt(x)},el('b',{textContent:recLabel(x)}),el('small',{textContent:dstr(x.at)+' · '+x.items.length+' طرود'}))):[el('p',{className:'note',textContent:'لا توجد وصولات بعد.'})])})]}
 function sellerOrders(){
