@@ -965,11 +965,14 @@ function renderHome0(){
     el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'📷 مسح QR لطرد',onclick:scanQR}),trackBox);
 }
 let dTab='home';
-function driverHome(){
+function ratingPanel(){
   const it=session.items,rt=ratingOf(it),mine=sumOf(it.filter(p=>p.status===1),'dfee')+it.reduce((t,p)=>t+retShare(p),0);
-  return el('div',{},el('div',{className:'panel'},el('small',{textContent:'تقييمي'}),el('div',{className:'stars',textContent:starsOf(rt.score)+'  '+rt.score+' / 5'}),
+  return el('div',{className:'panel'},el('small',{textContent:'تقييمي'}),el('div',{className:'stars',textContent:starsOf(rt.score)+'  '+rt.score+' / 5'}),
       el('small',{textContent:'يُحسب من نسبة النجاح (80%) وعدد التوصيلات (20%، السقف 20 توصيلة)'}),
-      el('div',{className:'minis'},...[[rt.done,'موصَلة'],[rt.bad,'ملغاة'],[rt.rate+'%','نجاح'],[money(mine),'حصتي']].map(([n,t])=>el('div',{className:'mini'},el('b',{textContent:n}),el('span',{textContent:t}))))),
+      el('div',{className:'minis'},...[[rt.done,'موصَلة'],[rt.bad,'ملغاة'],[rt.rate+'%','نجاح'],[money(mine),'حصتي']].map(([n,t])=>el('div',{className:'mini'},el('b',{textContent:n}),el('span',{textContent:t})))));
+}
+function driverHome(){
+  return el('div',{},
     el('button',{textContent:'📷 مسح QR',onclick:scanQR}),el('button',{className:'main',textContent:'🚚 مهامي الآن',onclick:()=>{dTab='todo';render()}}));
 }
 /* سجل المعاملات: مبلغ + وقت، والتفاصيل عند الضغط */
@@ -1040,7 +1043,7 @@ function renderDriver(){
   const out=el('button',{textContent:'تسجيل الخروج',onclick:()=>{leave();render()}});
   app.replaceChildren(el('div',{className:'hero'},el('div',{},el('div',{textContent:'مرحبا '+session.name+' 👋'}),el('div',{className:'big',textContent:done.length+' / '+(done.length+open.length)}),el('div',{textContent:'إنجاز اليوم '+pct+'%'})),bar),
     el('div',{className:'tiles'},tile('📦',open.length,'للتوصيل'),tile('💵',cash(open),'للتحصيل (بضاعة + حصة الشركة)'),tile('👛',cash(done),'حصّلت اليوم (بضاعة + حصة الشركة)')),
-    ...(dTab==='home'?[driverHome()]:dTab==='money'?[moneyPanel()]:dTab==='chat'?[(openChat(session.key),setHead('الإدارة','EL Livreur · الليفرور'),el('div',{className:'form msg-wrap'},chatHead,chatBox,composer(msg,()=>{if(msg.value.trim())whatsapp(msg.value.trim())}),alert_))]:dTab==='me'?[el('div',{className:'panel'},el('strong',{textContent:session.name}),el('p',{textContent:'مجموع ما وصّلت: '+l.filter(p=>p.status===1).length})),el('div',{className:'panel'},el('small',{textContent:'🏍️ حصتي الجملية من التوصيل'}),el('div',{className:'big2',textContent:money(sumOf(session.items.filter(p=>p.status===1||p.dstatus===1),'dfee'))}))]:[...(dTab==='done'?[doneChips()]:[]),dFind,dList]),nav);
+    ...(dTab==='home'?[driverHome()]:dTab==='money'?[moneyPanel()]:dTab==='chat'?[(openChat(session.key),setHead('الإدارة','EL Livreur · الليفرور'),el('div',{className:'form msg-wrap'},chatHead,chatBox,composer(msg,()=>{if(msg.value.trim())whatsapp(msg.value.trim())}),alert_))]:dTab==='me'?[ratingPanel(),el('div',{className:'panel'},el('strong',{textContent:session.name}),el('p',{textContent:'مجموع ما وصّلت: '+l.filter(p=>p.status===1).length})),el('div',{className:'panel'},el('small',{textContent:'🏍️ حصتي الجملية من التوصيل'}),el('div',{className:'big2',textContent:money(sumOf(session.items.filter(p=>p.status===1||p.dstatus===1),'dfee'))}))]:[...(dTab==='done'?[doneChips()]:[]),dFind,dList]),nav);
   if(dTab==='todo'||dTab==='done')drawTasks();
   if(dTab==='chat'||dTab==='money'){app.querySelector('.hero')?.remove();app.querySelector('.tiles')?.remove()}
 }
