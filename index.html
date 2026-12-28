@@ -1276,7 +1276,8 @@ async function gSend(btn){
   try{await db.doc('guestReqs/'+rid).set({from:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:FEES[gTo.dlg.value]||0,rc,at:Date.now()});
     store.set('liv:mine',[{id:rid,rc,item:gType.value,client:gName.value.trim(),to:gTo.dlg.value,at:Date.now()},...(store.get('liv:mine')||[])].slice(0,20));
     [gFrom.addr,gTo.addr,gDesc,gName,gRPhone].forEach(e=>e.value='');gOk.checked=false;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
-    gMsg.textContent='✅ وصل طلبك، سنكلمك للتأكيد. كود الاستلام: '+rc+' (أرسله للمستلم).'}
+    gMsg.textContent='';gType.value=gPay.value=gTo.gov.value='';setDelegations(gTo.dlg,'');gFee();
+    gView='home';render();scrollTo(0,0);tell('✅ وصل طلبك. كود الاستلام: '+rc+' (أرسله للمستلم).')}
   catch(e){gMsg.textContent='لم يتم الإرسال. حاول مرة أخرى.'}
   btn.disabled=false;
 }
