@@ -1321,11 +1321,34 @@ async function findMine(){
   }catch(e){fOut.textContent='تعذّر البحث. حاول مرة أخرى.'}
 }
 const findBox=el('div',{className:'form'},el('h2',{textContent:'🔎 طرودي برقم الهاتف'}),fTel,el('button',{textContent:'اعرض طرودي',onclick:findMine}),fOut);
+/* ===== الشروط والسياسات ===== */ const TERMS_V=1; let agreed=(()=>{try{return +localStorage.getItem('liv:terms')===TERMS_V}catch(e){return false}})(),termsWarn=false;
+const TERMS=[
+['1. الخدمة','تطبيق لطلب وتتبّع توصيل الطرود للأفراد والشركات. إرسال الطلب لا يعني قبوله، ويحق للإدارة رفضه.'],
+['2. التزامات المرسل','تقديم معلومات صحيحة، وتغليف الطرد جيدًا، ووصف محتواه بصدق.'],
+['3. الممنوعات','يُمنع إرسال المخدرات والأسلحة والمتفجرات والمواد الخطرة أو القابلة للاشتعال والحيوانات والأموال وكل ما يمنعه القانون. ويحق لنا رفض الطرد وإبلاغ السلطات.'],
+['4. الأسعار والدفع','يُعرض سعر التوصيل قبل تأكيد الطلب. الدفع نقدًا، أو إلكترونيًا عند توفّره، ويدفع المرسل أو المستلم حسب الاختيار وقت الطلب. في حالة الإرجاع يتحمّل المرسل مصاريفه في حدود سعر التوصيل الأصلي، إلا إذا كان السبب خطأ منّا.'],
+['5. التسليم','المدة التقديرية من 24 إلى 72 ساعة عمل من قبول الطلب، وقد تتغيّر لظروف خارجة عن إرادتنا. كود الاستلام يُعطى للمستلم فقط، والمرسل مسؤول عن المحافظة عليه.'],
+['6. الضياع والتلف','تُقدَّم شكوى التلف أو النقص خلال 48 ساعة من التسليم، وشكوى الضياع خلال 15 يومًا من الموعد المتوقع. التعويض حسب القيمة المثبتة بفاتورة أو ما يعادلها، بسقف 100 دينار للطرد، ولا يشمل سوء التغليف أو التصريح الخاطئ.'],
+['7. المعطيات الشخصية','نجمع الاسم ورقم الهاتف والعنوان والموقع الجغرافي عند مشاركته وتفاصيل الطرد، لغرض التوصيل والتتبّع. يطّلع عليها من يلزمه ذلك لإنجاز التوصيل، وتُخزَّن لدى خدمة Google Firebase. لا نبيعها، ونحتفظ بها سنة من آخر عملية، إلا إذا فرض القانون مدة أطول.'],
+['8. التتبّع برقم الهاتف','من يعرف رقم هاتف المرسل يمكنه الاطلاع على قائمة طروده وحالتها.'],
+['9. حقوقك','يمكنك طلب الاطلاع على معطياتك أو تصحيحها أو حذفها لدى إدارة EL Livreur، وفق القانون التونسي.'],
+['10. التعديلات والقانون','قد نعدّل هذه الشروط، ونطلب موافقتك من جديد عند أي تغيير مهم. تخضع الشروط للقانون التونسي.']];
+function termsRow(){
+  const c=el('input',{type:'checkbox',checked:agreed,style:'width:26px;height:26px;min-height:0;flex:none'});
+  const row=el('div',{id:'termsRow'},c,el('span',{textContent:'وافقت على'}),el('button',{className:'linkbtn',textContent:'سياسات وشروط التطبيق',style:'text-decoration:underline',onclick:()=>{gView='terms';render();scrollTo(0,0)}}));
+  const paint=()=>row.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:16px;padding:12px;border-radius:16px;border:2px solid '+(termsWarn?'#e5383b;background:rgba(229,56,59,.25);box-shadow:0 0 16px #e5383b':'transparent');
+  c.onchange=()=>{agreed=c.checked;if(agreed)termsWarn=false;paint();try{localStorage.setItem('liv:terms',agreed?TERMS_V:0)}catch(e){}};
+  paint();return row}
+async function enterSpace(v){
+  if(agreed){gView=v;render();scrollTo(0,0);return}
+  await tell('وافق أولًا على سياسات وشروط التطبيق');
+  termsWarn=true;render();setTimeout(()=>document.getElementById('termsRow')?.scrollIntoView({block:'center',behavior:'smooth'}),100)}
 function guestPage(){
   const go=(v,t,c)=>el('button',{className:c,textContent:t,style:'width:100%;margin:8px 0',onclick:()=>{gView=v;render();scrollTo(0,0)}});
   const brand=el('div',{className:'lbrand'},el('div',{className:'lt',textContent:'🚚'}),el('h1',{textContent:'EL Livreur · الليفرور'}));
-  if(gView==='start'){const card=(v,ico,t)=>el('button',{style:'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:170px;padding:16px 8px;border-radius:22px;border:2px solid var(--brand);background:var(--card);color:var(--ink);font-size:1rem;font-weight:800',onclick:()=>{gView=v;render();scrollTo(0,0)}},el('span',{style:'font-size:2.4rem',textContent:ico}),el('span',{textContent:t}));
-    return [brand,el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:12px'},card('login','🏢','الشركات والموزعين'),card('home','👤','الأفراد'))]}
+  if(gView==='start'){const card=(v,ico,t)=>el('button',{style:'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:170px;padding:16px 8px;border-radius:22px;border:2px solid var(--brand);background:var(--card);color:var(--ink);font-size:1rem;font-weight:800',onclick:()=>enterSpace(v)},el('span',{style:'font-size:2.4rem',textContent:ico}),el('span',{textContent:t}));
+    return [brand,el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:12px'},card('login','🏢','الشركات والموزعين'),card('home','👤','الأفراد')),termsRow()]}
+  if(gView==='terms')return [go('start','→ رجوع','linkbtn'),el('h2',{textContent:'شروط الاستخدام وسياسة الخصوصية'}),...TERMS.flatMap(([h,t])=>[el('h3',{textContent:h}),el('p',{textContent:t})]),go('start','→ رجوع','linkbtn')]
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('start','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
   
