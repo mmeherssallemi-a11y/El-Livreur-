@@ -1316,7 +1316,7 @@ async function findMine(){
     const cards=await Promise.all(l.map(async x=>{
       const d=await getDoc(doc(fs,'track/g'+x.id)),v=d.exists()?d.data():null;
       return el('div',{className:'form'},el('strong',{textContent:x.item+' ← '+x.to}),el('small',{textContent:new Date(x.at).toLocaleDateString('fr-TN')}),
-        el('b',{textContent:!v?'⏳ بانتظار قبول الإدارة':v.removed?'✖️ ألغت الإدارة هذا الطرد':trackText(v)}),...(v&&v.code?[el('small',{dir:'auto',textContent:'كود التتبع: '+v.code})]:[]))}));
+        ...((store.get('liv:mine')||[]).filter(y=>y.id===x.id).map(y=>el('small',{textContent:'كود الاستلام (أرسله للمستلم): '+y.rc}))),el('b',{textContent:!v?'⏳ بانتظار قبول الإدارة':v.removed?'✖️ ألغت الإدارة هذا الطرد':trackText(v)}),...(v&&v.code?[el('small',{dir:'auto',textContent:'كود التتبع: '+v.code})]:[]))}));
     fOut.replaceChildren(...(cards.length?cards:[el('p',{className:'note',textContent:'لا توجد طرود بهذا الرقم.'})]));
   }catch(e){fOut.textContent='تعذّر البحث. حاول مرة أخرى.'}
 }
@@ -1326,7 +1326,7 @@ function guestPage(){
   const brand=el('div',{className:'lbrand'},el('div',{className:'lt',textContent:'🚚'}),el('h1',{textContent:'EL Livreur · الليفرور'}));
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('home','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
-  drawMine();
+  
   return [brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox,trackBox,go('login','بائع أو موزع؟ تسجيل الدخول','linkbtn')];
 }
 const guestBox=el('div');
