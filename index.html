@@ -471,7 +471,7 @@ function fullCard(p,edit){
     el('small',{textContent:'كود الطرد: '+(p.code||'قديم - دون كود')}),el('small',{textContent:'الولاية: '+(p.address||'غير محددة')}),el('small',{textContent:'المعتمدية: '+(p.delegation||'غير محددة')}),el('small',{textContent:'ثمن التوصيل: '+money(p.fee)}),
     ...(p.pay?[el('small',{textContent:p.pay==='cash'?'💵 الخلاص كاش: '+money(p.cash):'💳 الخلاص أونلاين'})]:[]),
     ...[['الزبون',p.client],['العنوان',p.address],['الهاتف',p.phone]].filter(x=>x[1]).map(([k,v])=>el('small',{},k+': ',el('bdi',{textContent:v}))));
-  c.append(route(p));
+  c.append(...guestInfo(p),...(p.guest&&admin?[el('small',{textContent:'كود الاستلام: '+p.rc})]:[]),route(p));
   if(edit){
     const sel=el('select',{className:'status s'+kind(p)},...ORDER.map(i=>new Option(ST[i],i,false,i===kind(p))));
     sel.setAttribute('aria-label','حالة الطرد');
@@ -768,7 +768,8 @@ function renderOwner(){
   pSel.replaceChildren(new Option('اختر الشركة',''),...sellers.map(s=>new Option(s.company||s.name,s.id)));pSel.value=chosen;
   fSel.replaceChildren(new Option('كل البائعين',''),...opts());fSel.value=seller;
   fDrvSel.replaceChildren(new Option('كل الموزعين',''),...drivers.map(d=>new Option(d.name,d.id)));fDrvSel.value=fDrv;
-  const shown=parcels.filter(p=>!FINISHED.includes(kind(p))&&(!seller||p.seller===seller)&&(!fDrv||p.driver===fDrv));
+  drawGuests();
+  const shown=parcels.filter(p=>!p.guest&&!FINISHED.includes(kind(p))&&(!seller||p.seller===seller)&&(!fDrv||p.driver===fDrv));
   head.replaceChildren(summary(shown,true));list.replaceChildren(...listOf(shown,true));renderArchive(opts);
   sellerList.replaceChildren(...sellers.map(s=>{
     const due=parcels.filter(p=>p.seller===s.id&&kind(p)===1).reduce((t,p)=>t+p.price,0);
@@ -874,7 +875,7 @@ async function sync(p,old){
   if(old&&old.driver&&old.driver!==p.driver){const k=await dKey(old.driver);if(k)await db.doc('views/'+k+'/items/'+p.id).delete()}
   const k=p.driver&&await dKey(p.driver);
   if(k){const rep=reports[p.id],fin=p.status===1||p.status===2;
-    await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,retAt:p.retAt||0,rdPaid:!!p.rdPaid,rdPaidAt:p.rdPaidAt||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
+    await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',...(p.guest?{guest:true,payer:p.payer,sender:fin?'':p.sender,from:fin?{}:p.from}:{}),item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,retAt:p.retAt||0,rdPaid:!!p.rdPaid,rdPaidAt:p.rdPaidAt||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
   if(p.code)await db.doc('track/'+p.code).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',at:Date.now()});
 }
 async function unsync(p){
@@ -1045,7 +1046,7 @@ function task(p){
   const tel=(p.phone||'').replace(/\D/g,''),why=el('input',{placeholder:'سبب التعذر'}),cs=el('select',{},new Option('الإلغاء بسبب الزبون','customer'),new Option('بسبب الموزع','driver'),new Option('بسبب البائع / البضاعة','seller'),new Option('ظرف آخر','other')),open=p.status===0||p.status===3;
   const top=el('div',{className:'top'},el('strong',{textContent:fin(p)?'طرد منتهٍ':p.client}),el('span',{className:'pill',textContent:lab(p)}));
   const pend=open&&p.dstatus!==undefined&&p.dstatus!==p.status?el('small',{textContent:'⏳ في انتظار تأكيد الإدارة: '+ST[p.dstatus]}):el('span');
-  return el('div',{className:'row s'+p.status},top,el('div',{className:'cash',textContent:'تأخذ من الزبون: '+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'🏍️ حصتك: '+money(p.dfee)}),el('div',{textContent:'📍 '+p.delegation+(fin(p)?'':'، '+p.address)}),pend,
+  return el('div',{className:'row s'+p.status},top,el('div',{className:'cash',textContent:(p.payer==='المرسل'?'تأخذ من المرسل: ':'تأخذ من الزبون: ')+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'🏍️ حصتك: '+money(p.dfee)}),el('div',{textContent:'📍 '+p.delegation+(fin(p)?'':'، '+p.address)}),...(fin(p)?[]:guestInfo(p)),pend,
     ...(open?[el('div',{className:'quick two'},link('📞 اتصال','tel:'+tel),link('💬 واتساب','https://wa.me/'+(tel.length===8?'216':'')+tel+'?text='+encodeURIComponent('السلام عليكم، معاك الموزع متاع EL Livreur. أنا في الثنية بطردك.')),el('button',{className:'main',textContent:'✅ تم التوصيل',onclick:async()=>await ask('تأكيد التوصيل؟')&&sendReport(p,1)}))]:[]),
     moreBox(p.id,[el('small',{textContent:'📦 '+p.item+' · '+p.code}),route(p),...(open?[el('div',{className:'quick'},link('🗺️ الخريطة','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.delegation+', '+p.address+', تونس'))),contactCtl(p),el('button',{textContent:'🚚 انطلقت',onclick:()=>sendReport(p,0)}),el('details',{},el('summary',{textContent:'تعذّر التوصيل؟'}),cs,why,el('button',{textContent:'أرسل السبب',onclick:async()=>why.value.trim()?await ask('تأكيد التعذّر؟')&&sendReport(p,2,why.value.trim(),p.contact||0,p.cnote||'',p.attempts||0,p.pk||0,cs.value):why.focus()}))]:[])]));
 }
@@ -1282,7 +1283,24 @@ function drawGuests(){
     ...(g.from.gps?[el('a',{href:'https://maps.google.com/?q='+encodeURIComponent(g.from.gps),target:'_blank',textContent:'🗺️ موقع المرسل'})]:[]),
     el('div',{textContent:'إلى: '+pl(g.to)}),el('a',{href:'tel:'+g.phone,textContent:'📞 '+g.client+' '+g.phone}),
     el('small',{textContent:'كود الاستلام: '+g.rc}),
-    el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟'))await db.doc('guestReqs/'+g.id).delete()}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات.'})])));
+    el('button',{className:'main',textContent:'✅ قبول الطلب وتعيين موزع',onclick:e=>gAccept(g,e.currentTarget)}),
+    el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟'))await db.doc('guestReqs/'+g.id).delete()}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
+    el('h2',{textContent:'🚚 طرود الأفراد'}),...parcels.filter(p=>p.guest).sort((a,b)=>b.at-a.at).map(p=>el('div',{},card(p,true),...(p.status===0||p.status===3?[driverPick(p)]:[]))));
+}
+async function gAccept(g,btn){
+  btn.disabled=true;
+  try{const code=await reserveParcelCode();
+    const ok=await save({id:'g'+g.id,guest:true,seller:'',code,item:g.item+(g.desc?' · '+g.desc:''),price:0,cash:0,fee:+g.fee||0,client:g.client,phone:g.phone,address:g.to.address,delegation:g.to.delegation,
+      sender:g.sender,from:g.from,payer:g.payer,rc:g.rc,date:new Date().toLocaleDateString('fr-TN'),status:3,at:Date.now()});
+    if(ok)await db.doc('guestReqs/'+g.id).delete();else btn.disabled=false}
+  catch(e){btn.disabled=false;alertBox.textContent='تعذّر قبول الطلب.'}
+}
+function guestInfo(p){
+  if(!p.guest)return [];
+  const f=p.from||{};
+  return [el('div',{textContent:'📦 استلم من: '+([f.delegation,f.address].filter(Boolean).join('، ')||'موقع GPS')}),el('a',{href:'tel:'+p.sender,textContent:'📞 المرسل '+p.sender}),
+    ...(f.gps||f.delegation?[el('a',{href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(f.gps||f.delegation+', '+f.address+', تونس'),target:'_blank',textContent:'🗺️ مكان الاستلام'})]:[]),
+    el('b',{textContent:'💵 التوصيل يدفعه: '+p.payer})];
 }
 function render(){
   if(booting){app.replaceChildren(el('div',{className:'splash'},el('div',{className:'lt',textContent:'🚚'}),el('b',{textContent:'EL Livreur · الليفرور'})));return}
@@ -2134,7 +2152,7 @@ onAuthStateChanged(auth,u=>{
   if(admin){navLoadOnce('a');booting=false}else if(!(saved&&saved.key))booting=false;
   if(admin){
     leave();
-    subs=[db.collection('guestReqs').onSnapshot(q=>{guests=docs(q).sort((a,b)=>b.at-a.at);drawGuests();const t=document.getElementById('tab-guests');if(t)t.textContent='📦 الأفراد ('+guests.length+')'},err),db.collection('sellers').onSnapshot(q=>{sellers=docs(q).sort((x,y)=>abc(x.company||x.name,y.company||y.name));renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc();liveRefresh()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc();liveRefresh()},()=>{}),db.collection('pwreq').onSnapshot(q=>{pwreqs=docs(q).sort((a,b)=>b.at-a.at);notify('admin',pwreqs.map(x=>({id:x.id,name:x.name})),()=>'n',p=>'🔑 طلب كلمة مرور من '+p.name,true,'home');renderOwner()},()=>{}),db.collection('expenses').onSnapshot(q=>{expenses=docs(q).sort((a,b)=>b.at-a.at);liveRefresh()},()=>{}),db.collection('claims').onSnapshot(q=>{claims=docs(q).sort((a,b)=>b.at-a.at);liveRefresh()},()=>{}),db.collection('archive').onSnapshot(q=>{archived=docs(q);archivedLoaded=true;recalc();liveRefresh()},err),db.collection('adj').onSnapshot(q=>{adj=docs(q);liveRefresh()},()=>{}),db.collection('blist').onSnapshot(q=>{blist=docs(q);renderOwner()},()=>{}),db.collection('receipts').onSnapshot(q=>{receipts=docs(q).sort((a,b)=>b.at-a.at);renderOwner();liveRefresh()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc();liveRefresh()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&(statSub==='reports'||statSub==='log'))render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q).sort((x,y)=>abc(x.name,y.name));listen();render();watchSellers();recalc()},err)];
+    subs=[db.collection('guestReqs').onSnapshot(q=>{guests=docs(q).sort((a,b)=>b.at-a.at);drawGuests();const t=document.getElementById('tab-guests');const lb=t&&t.querySelector('span');if(lb)lb.textContent='الأفراد ('+guests.length+')'},err),db.collection('sellers').onSnapshot(q=>{sellers=docs(q).sort((x,y)=>abc(x.company||x.name,y.company||y.name));renderOwner();watchSellers()},err),db.collection('parcels').onSnapshot(q=>{rawParcels=docs(q);recalc();liveRefresh()},err),db.collection('upd').onSnapshot(q=>{for(const k in ovDocs)delete ovDocs[k];q.docs.forEach(x=>ovDocs[x.id]=x.data());recalc();liveRefresh()},()=>{}),db.collection('pwreq').onSnapshot(q=>{pwreqs=docs(q).sort((a,b)=>b.at-a.at);notify('admin',pwreqs.map(x=>({id:x.id,name:x.name})),()=>'n',p=>'🔑 طلب كلمة مرور من '+p.name,true,'home');renderOwner()},()=>{}),db.collection('expenses').onSnapshot(q=>{expenses=docs(q).sort((a,b)=>b.at-a.at);liveRefresh()},()=>{}),db.collection('claims').onSnapshot(q=>{claims=docs(q).sort((a,b)=>b.at-a.at);liveRefresh()},()=>{}),db.collection('archive').onSnapshot(q=>{archived=docs(q);archivedLoaded=true;recalc();liveRefresh()},err),db.collection('adj').onSnapshot(q=>{adj=docs(q);liveRefresh()},()=>{}),db.collection('blist').onSnapshot(q=>{blist=docs(q);renderOwner()},()=>{}),db.collection('receipts').onSnapshot(q=>{receipts=docs(q).sort((a,b)=>b.at-a.at);renderOwner();liveRefresh()},()=>{}),db.collection('deposits').onSnapshot(q=>{deposits=docs(q).sort((a,b)=>b.at-a.at);depsLoaded=true;renderOwner();recalc();liveRefresh()},err),db.collection('logs').onSnapshot(q=>{logs=docs(q).sort((a,b)=>b.at-a.at);if(page==='stats'&&(statSub==='reports'||statSub==='log'))render()},err),db.collection('drivers').onSnapshot(q=>{drivers=docs(q).sort((x,y)=>abc(x.name,y.name));listen();render();watchSellers();recalc()},err)];
   }
   render();
 });
