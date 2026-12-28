@@ -1327,7 +1327,7 @@ function guestPage(){
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('home','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
   
-  return [brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox,trackBox,go('login','بائع أو موزع؟ تسجيل الدخول','linkbtn')];
+  return [brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox,go('login','بائع أو موزع؟ تسجيل الدخول','linkbtn')];
 }
 const guestBox=el('div');
 let gOpen=false;
