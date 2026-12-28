@@ -1033,7 +1033,7 @@ const dFind=el('input',{type:'search',placeholder:'🔎 زبون، هاتف أو
 const link=(t,href)=>el('a',{textContent:t,href,target:'_blank',rel:'noopener'});
 async function trackLive(p,status,contact=p.contact||0,cnote=p.cnote||'',rc='',k=status===3?6:status){
   if(!p.code||!p.dsec)return;
-  const at=Date.now(),d={status,k,contact,cnote,at,proof:await sha(p.dsec+k+':'+at+':'+contact),...(rc?{rc}:{})};
+  const at=Date.now(),d={status,k,contact,cnote,at,proof:await sha(p.dsec+status+':'+k+':'+at+':'+contact+'|'+cnote),...(rc?{rc}:{})};
   for(const i of [p.code,...(p.guest?[p.id]:[])])updateDoc(doc(fs,'track/'+i),d).catch(e=>console.warn(e));
 }
 const sendReport=async(p,status,reason='',contact=p.contact||0,cnote=p.cnote||'',att=p.attempts||0,pk=p.pk||0,cause=p.cause||'')=>{
@@ -1347,7 +1347,7 @@ function drawGuests(){
 async function gAccept(g,btn){
   btn.disabled=true;
   try{const code=await reserveParcelCode();
-    const ok=await save({id:'g'+g.id,guest:true,seller:'',code,item:g.item+(g.desc?' · '+g.desc:''),price:0,cash:0,fee:+g.fee||0,client:g.client,phone:g.phone,address:g.to.address,delegation:g.to.delegation,
+    const ok=await save({id:'g'+g.id,guest:true,seller:'',code,item:g.item+(g.desc?' · '+g.desc:''),price:0,cash:0,fee:+FEES[g.to.delegation]||0,client:g.client,phone:g.phone,address:g.to.address,delegation:g.to.delegation,
       sender:g.sender,from:g.from,payer:g.payer,rc:g.rc,date:new Date().toLocaleDateString('fr-TN'),status:3,at:Date.now()});
     if(ok)await db.doc('guestReqs/'+g.id).delete();else btn.disabled=false}
   catch(e){btn.disabled=false;alertBox.textContent='تعذّر قبول الطلب.'}
