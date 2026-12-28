@@ -1274,13 +1274,24 @@ async function gSend(btn){
 const gForm=el('div',{className:'form'},el('h2',{textContent:'📦 أرسل طرداً'}),el('h3',{textContent:'👤 معطياتك (المرسل)'}),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone,gPay,gPrice,
   el('label',{className:'prow'},'لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)',gOk),el('button',{className:'main',textContent:'تأكيد الطلب',onclick:e=>gSend(e.currentTarget)}),gMsg);
 const mineBox=el('div');
+const mineSubs=[];
 function drawMine(){
+  mineSubs.splice(0).forEach(u=>u());
   const l=store.get('liv:mine')||[];
-  mineBox.replaceChildren(...(l.length?[el('div',{className:'panel'},el('h2',{textContent:'📦 طرودي المرسلة'}),...l.map(x=>{
-    const st=el('b',{textContent:'…'}),code=el('small',{dir:'auto'});
-    getDoc(doc(fs,'track/g'+x.id)).then(d=>{if(!d.exists()){st.textContent='⏳ بانتظار قبول الإدارة';return}const v=d.data();st.textContent=trackText(v);code.textContent='كود التتبع: '+v.code}).catch(()=>st.textContent='تعذّر جلب الحالة');
-    return el('div',{className:'form'},el('strong',{textContent:x.item+' ← '+x.client+' · '+x.to}),st,code,el('small',{textContent:'كود الاستلام (أرسله للمستلم): '+x.rc}),
-      el('button',{textContent:'🗑️ إخفاء من القائمة',onclick:async()=>{if(await ask('إخفاء هذا الطرد؟ لن تتمكن من استرجاعه.')){store.set('liv:mine',(store.get('liv:mine')||[]).filter(y=>y.id!==x.id));drawMine()}}}))}))]:[]));
+  if(!l.length)return mineBox.replaceChildren();
+  const active=el('div'),done=el('div'),sum=el('summary'),arch=el('details',{hidden:true},sum,done);
+  const count=()=>{arch.hidden=!done.children.length;sum.textContent='✅ الطرود الواصلة ('+done.children.length+')'};
+  mineBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طرودي المرسلة'}),active,arch));
+  l.forEach(x=>{
+    const st=el('b',{textContent:'…'}),code=el('small',{dir:'auto'}),
+      card=el('div',{className:'form'},el('strong',{textContent:x.item+' ← '+x.client+' · '+x.to}),st,code,el('small',{textContent:'كود الاستلام (أرسله للمستلم): '+x.rc}),
+        el('button',{textContent:'🗑️ إخفاء من القائمة',onclick:async()=>{if(await ask('إخفاء هذا الطرد؟ لن تتمكن من استرجاعه.')){store.set('liv:mine',(store.get('liv:mine')||[]).filter(y=>y.id!==x.id));drawMine()}}}));
+    active.append(card);
+    mineSubs.push(onSnapshot(doc(fs,'track/g'+x.id),d=>{
+      if(!d.exists()){st.textContent='⏳ بانتظار قبول الإدارة';return}
+      const v=d.data();st.textContent=trackText(v);code.textContent='كود التتبع: '+v.code;
+      (v.k===1||v.k===4?done:active).append(card);count()},()=>st.textContent='تعذّر جلب الحالة'));
+  });
 }
 function guestPage(){
   const go=(v,t,c)=>el('button',{className:c,textContent:t,style:'width:100%;margin:8px 0',onclick:()=>{gView=v;render();scrollTo(0,0)}});
@@ -1291,6 +1302,8 @@ function guestPage(){
   return [brand,mineBox,go('send','📦 أرسل طرداً','main'),trackBox,go('login','بائع أو موزع؟ تسجيل الدخول','linkbtn')];
 }
 const guestBox=el('div');
+let gOpen=false;
+const gRow=p=>el('div',{},card(p,true),...guestInfo(p),...(p.status===0||p.status===3?[driverPick(p)]:[]));
 function drawGuests(){
   const pl=p=>[p.delegation,p.address].filter(Boolean).join(' · ')||'📌 الموقع الحالي (GPS)';
   guestBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طلبات الأفراد ('+guests.length+')'}),...guests.map(g=>el('div',{className:'form'},
@@ -1300,7 +1313,8 @@ function drawGuests(){
     el('small',{textContent:'كود الاستلام: '+g.rc}),
     el('button',{className:'main',textContent:'✅ قبول الطلب وتعيين موزع',onclick:e=>gAccept(g,e.currentTarget)}),
     el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟'))await db.doc('guestReqs/'+g.id).delete()}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
-    el('h2',{textContent:'🚚 طرود الأفراد'}),...parcels.filter(p=>p.guest).sort((a,b)=>b.at-a.at).map(p=>el('div',{},card(p,true),...guestInfo(p),...(p.status===0||p.status===3?[driverPick(p)]:[]))));
+    el('h2',{textContent:'🚚 طرود الأفراد'}),...parcels.filter(p=>p.guest&&p.status!==1).sort((a,b)=>b.at-a.at).map(gRow),
+    el('details',{open:gOpen,ontoggle:e=>gOpen=e.target.open},el('summary',{textContent:'✅ الواصلة ('+parcels.filter(p=>p.guest&&p.status===1).length+')'}),...parcels.filter(p=>p.guest&&p.status===1).sort((a,b)=>b.at-a.at).map(gRow)));
 }
 async function gAccept(g,btn){
   btn.disabled=true;
