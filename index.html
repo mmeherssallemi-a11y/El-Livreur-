@@ -884,7 +884,7 @@ async function sync(p,old){
 async function unsync(p){
   const k=p.driver&&await dKey(p.driver);if(k)await db.doc('views/'+k+'/items/'+p.id).delete();
   if(p.code)await db.doc('track/'+p.code).delete();
-  if(p.guest){await db.doc('track/'+p.id).delete();for(const i of [p.id,p.code])await db.doc('proofs/'+i).delete()}
+  if(p.guest){if(p.status!==1)await db.doc('track/'+p.id).set({removed:true,at:Date.now()});for(const i of [p.id,p.code])await db.doc('proofs/'+i).delete()}
 }
 async function listen(){
   for(const d of drivers){if(d.id in dsubs)continue;dsubs[d.id]=null;
@@ -1296,7 +1296,8 @@ function drawMine(){
     active.append(card);
     mineSubs.push(onSnapshot(doc(fs,'track/g'+x.id),d=>{
       if(!d.exists()){st.textContent='⏳ بانتظار قبول الإدارة';return}
-      const v=d.data();st.textContent=trackText(v);code.textContent='كود التتبع: '+v.code;
+      const v=d.data();if(v.removed){st.textContent='✖️ ألغت الإدارة هذا الطرد';code.textContent='';active.append(card);count();return}
+      st.textContent=trackText(v);code.textContent='كود التتبع: '+v.code;
       (v.k===1||v.k===4?done:active).append(card);count()},()=>st.textContent='تعذّر جلب الحالة'));
   });
 }
@@ -1310,7 +1311,7 @@ function guestPage(){
 }
 const guestBox=el('div');
 let gOpen=false;
-const gRow=p=>el('div',{},card(p,true),...guestInfo(p),...(p.status===0||p.status===3?[driverPick(p)]:[]));
+const gRow=p=>card(p,true);
 function drawGuests(){
   const pl=p=>[p.delegation,p.address].filter(Boolean).join(' · ')||'📌 الموقع الحالي (GPS)';
   guestBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طلبات الأفراد ('+guests.length+')'}),...guests.map(g=>el('div',{className:'form'},
@@ -1319,7 +1320,7 @@ function drawGuests(){
     el('div',{textContent:'إلى: '+pl(g.to)}),el('a',{href:'tel:'+g.phone,textContent:'📞 '+g.client+' '+g.phone}),
     el('small',{textContent:'كود الاستلام: '+g.rc}),
     el('button',{className:'main',textContent:'✅ قبول الطلب وتعيين موزع',onclick:e=>gAccept(g,e.currentTarget)}),
-    el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟'))await db.doc('guestReqs/'+g.id).delete()}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
+    el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟')){await db.doc('track/g'+g.id).set({removed:true,at:Date.now()});await db.doc('guestReqs/'+g.id).delete()}}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
     el('h2',{textContent:'🚚 طرود الأفراد'}),...parcels.filter(p=>p.guest&&p.status!==1).sort((a,b)=>b.at-a.at).map(gRow),
     el('details',{open:gOpen,ontoggle:e=>gOpen=e.target.open},el('summary',{textContent:'✅ الواصلة ('+parcels.filter(p=>p.guest&&p.status===1).length+')'}),...parcels.filter(p=>p.guest&&p.status===1).sort((a,b)=>b.at-a.at).map(gRow)));
 }
