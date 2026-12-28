@@ -1327,7 +1327,7 @@ function guestPage(){
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('home','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
   
-  return [brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox,go('login','بائع أو موزع؟ تسجيل الدخول','linkbtn')];
+  return [brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox];
 }
 const guestBox=el('div');
 let gOpen=false;
@@ -1403,7 +1403,7 @@ addEventListener('visibilitychange',checkIdle);
 if(expired)store.set('liv:active',null);
 const chatTop=el('button',{id:'chatTop',className:'bell chatb',ariaLabel:'الرسائل',textContent:'💬',hidden:true,onclick:()=>{if(admin)page='me';else if(session&&session.role==='driver')dTab='chat';else sPage='chat';render();scrollTo(0,0)}});
 const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'تسجيل الخروج',textContent:'🚪 خروج',hidden:true,onclick:async()=>{if(!await ask('تسجيل الخروج؟','خروج'))return;if(admin){openChat(null);signOut(auth)}else{leave();render()}}});
-document.querySelector('header').append(bellBtn,chatTop,logoutTop);document.body.append(sheet,el('div',{className:'sheetback'}));
+document.querySelector('header').append(bellBtn,chatTop,logoutTop);const loginTop=el('button',{id:'loginTop',className:'bell logb',textContent:'🔑 دخول بائع/موزع',style:'left:14px;background:#fb8c00;border-color:#fb8c00;color:#14213d',hidden:true,onclick:()=>{gView='login';render();scrollTo(0,0)}});document.querySelector('header').append(loginTop);new MutationObserver(()=>{loginTop.hidden=!app.querySelector('.lbrand')}).observe(app,{childList:true});document.body.append(sheet,el('div',{className:'sheetback'}));
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
   if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.map(x=>x.data());badges()},()=>{});
