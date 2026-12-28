@@ -878,7 +878,7 @@ async function sync(p,old){
   if(k){const rep=reports[p.id],fin=p.status===1||p.status===2;
     await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',...(p.guest?{guest:true,rch:await sha(p.id+p.rc),payer:p.payer,sender:fin?'':p.sender,from:fin?{}:p.from}:{}),item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,retAt:p.retAt||0,rdPaid:!!p.rdPaid,rdPaidAt:p.rdPaidAt||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
   if(p.code)await db.doc('track/'+p.code).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',at:Date.now()});
-  if(p.guest&&p.code)for(const i of [p.id,p.code])await db.doc('proofs/'+i).set({rc:p.rc});
+  if(p.code&&p.dsec)for(const i of [p.code,...(p.guest?[p.id]:[])])await db.doc('proofs/'+i).set({key:p.dsec,...(p.guest?{rc:p.rc}:{})});
   if(p.guest&&p.code)await db.doc('track/'+p.id).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',code:p.code,at:Date.now()});
 }
 async function unsync(p){
@@ -1031,10 +1031,16 @@ function moneyPanel(){
 }
 const dFind=el('input',{type:'search',placeholder:'🔎 زبون، هاتف أو منطقة',oninput:()=>drawTasks()}),dList=el('div');
 const link=(t,href)=>el('a',{textContent:t,href,target:'_blank',rel:'noopener'});
+async function trackLive(p,status,contact=p.contact||0,cnote=p.cnote||'',rc='',k=status===3?6:status){
+  if(!p.code||!p.dsec)return;
+  const at=Date.now(),d={status,k,contact,cnote,at,proof:await sha(p.dsec+k+':'+at+':'+contact),...(rc?{rc}:{})};
+  for(const i of [p.code,...(p.guest?[p.id]:[])])updateDoc(doc(fs,'track/'+i),d).catch(e=>console.warn(e));
+}
 const sendReport=async(p,status,reason='',contact=p.contact||0,cnote=p.cnote||'',att=p.attempts||0,pk=p.pk||0,cause=p.cause||'')=>{
   try{const at=Date.now();if(!p.dsec)throw 0;
     const w=db.doc('upd/'+p.id).set({status,reason,contact,cnote,att,pk,cause,at,proof:await sha(p.dsec+status+':'+at+':'+contact+'|'+reason+'|'+cnote+'|'+att+'|'+pk+'|'+cause)});
     if(navigator.onLine)await w;else w.catch(()=>tell('تعذّر إرسال تحديث سجّلته دون اتصال، أعد إرساله.'));
+    if(!(p.guest&&status===1))trackLive(p,status,contact,cnote);
     ovDocs[p.id]={status,reason,contact,cnote,att,pk,cause,at};session.items=session.items.map(withOv);render()}
   catch(e){tell('لم يتم الإرسال. تأكد من الاتصال، أو اطلب من الإدارة تحديث الطرد.')}
 };
@@ -1329,8 +1335,7 @@ function codeModal(p){
   const c=el('input',{placeholder:'كود الاستلام (4 أرقام)',inputMode:'numeric',maxLength:4,dir:'ltr'}),m=el('p',{className:'s2'});
   openModal('كود الاستلام',[el('div',{className:'form'},el('small',{textContent:'اطلب الكود من المستلم'}),c,m,el('button',{className:'main',textContent:'✅ تأكيد التوصيل',onclick:async()=>{
     if(!p.rch||await sha(p.id+c.value.trim())!==p.rch){m.textContent='الكود غير صحيح.';return}
-    closeModal();sendReport(p,1);
-    for(const i of [p.id,p.code])updateDoc(doc(fs,'track/'+i),{status:1,k:1,proof:c.value.trim(),at:Date.now()}).catch(e=>console.warn(e))}}))]);
+    closeModal();sendReport(p,1);trackLive(p,1,p.contact||0,p.cnote||'',c.value.trim())}}))]);
 }
 function guestInfo(p){
   if(!p.guest)return [];
@@ -2066,6 +2071,7 @@ card=function(p,edit){
 };
 async function postpone(p,date){
   const had=postponed(p);keep('liv:pp',pp(),p.id,date);
+  if(date||had)trackLive(p,p.status,p.contact||0,p.cnote||'','',date?9:p.status===3?6:p.status);
   if(!date&&!had)return;
   const name=p.code||p.item;
   try{await say(session.key,'s',date?'📅 أجّلت الطرد ('+name+') إلى يوم '+date:'📅 ألغيت تأجيل الطرد ('+name+')')}catch(e){tell('حُفظ التأجيل في هاتفك، لكن تعذّر إرسال الرسالة إلى الإدارة.')}
