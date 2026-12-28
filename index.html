@@ -878,12 +878,13 @@ async function sync(p,old){
   if(k){const rep=reports[p.id],fin=p.status===1||p.status===2;
     await db.doc('views/'+k+'/items/'+p.id).set({role:'driver',...(p.guest?{guest:true,rch:await sha(p.id+p.rc),payer:p.payer,sender:fin?'':p.sender,from:fin?{}:p.from}:{}),item:p.item,client:fin?'':p.client||'',phone:fin?'':p.phone||'',address:fin?'':p.address||'',delegation:p.delegation||'',cash:+p.cash||0,fee:+p.fee||0,dfee:+p.dfee||0,attempts:+p.attempts||0,slot:fin?'':p.slot||'',note:fin?'':p.note||'',pk:+p.pk||0,cause:p.cause||'',rfee:+p.rfee||0,retAt:p.retAt||0,rdPaid:!!p.rdPaid,rdPaidAt:p.rdPaidAt||0,returned:!!p.returned,hist:p.hist||[],col:!!p.col,paid:!!p.paid,returned:!!p.returned,contact:+p.contact||0,cnote:p.cnote||'',sat:p.sat||0,dsec:p.dsec||'',driver:p.driver||'',status:p.status,doneAt:p.doneAt||0,code:p.code||'',at:p.at,...(rep&&rep.dstatus!==p.status?{dstatus:rep.dstatus,dnote:rep.dnote||'',dat:rep.dat||0}:{})})}
   if(p.code)await db.doc('track/'+p.code).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',at:Date.now()});
+  if(p.guest&&p.code)for(const i of [p.id,p.code])await db.doc('proofs/'+i).set({rc:p.rc});
   if(p.guest&&p.code)await db.doc('track/'+p.id).set({status:p.status,k:kind(p),delegation:p.delegation||'',contact:+p.contact||0,cnote:p.cnote||'',code:p.code,at:Date.now()});
 }
 async function unsync(p){
   const k=p.driver&&await dKey(p.driver);if(k)await db.doc('views/'+k+'/items/'+p.id).delete();
   if(p.code)await db.doc('track/'+p.code).delete();
-  if(p.guest)await db.doc('track/'+p.id).delete();
+  if(p.guest){await db.doc('track/'+p.id).delete();for(const i of [p.id,p.code])await db.doc('proofs/'+i).delete()}
 }
 async function listen(){
   for(const d of drivers){if(d.id in dsubs)continue;dsubs[d.id]=null;
@@ -1328,7 +1329,8 @@ function codeModal(p){
   const c=el('input',{placeholder:'كود الاستلام (4 أرقام)',inputMode:'numeric',maxLength:4,dir:'ltr'}),m=el('p',{className:'s2'});
   openModal('كود الاستلام',[el('div',{className:'form'},el('small',{textContent:'اطلب الكود من المستلم'}),c,m,el('button',{className:'main',textContent:'✅ تأكيد التوصيل',onclick:async()=>{
     if(!p.rch||await sha(p.id+c.value.trim())!==p.rch){m.textContent='الكود غير صحيح.';return}
-    closeModal();sendReport(p,1)}}))]);
+    closeModal();sendReport(p,1);
+    for(const i of [p.id,p.code])updateDoc(doc(fs,'track/'+i),{status:1,k:1,proof:c.value.trim(),at:Date.now()}).catch(e=>console.warn(e))}}))]);
 }
 function guestInfo(p){
   if(!p.guest)return [];
