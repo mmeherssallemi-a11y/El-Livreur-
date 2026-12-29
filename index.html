@@ -1229,7 +1229,21 @@ function bubble(m,mine,key,tail){
   return el('div',{className:'bub '+(mine?'mine':'theirs')+(tail?' tail':'')},el('span',{className:'bt',textContent:m.text}),
     el('span',{className:'mt'},...(mine?[el('button',{className:'mdel',textContent:'🗑',ariaLabel:'حذف',onclick:async()=>await ask('حذف هذه الرسالة للجميع؟')&&db.doc('chat/'+key+'/msgs/'+m.id).delete()})]:[]),new Date(m.at).toLocaleTimeString('fr-TN',{hour:'2-digit',minute:'2-digit'})));
 }
+/* «شافها»: البائع والموزع فقط يسجلون المشاهدة، والإدارة وحدها تراها */
+let seenAt=0,seenBusy=false;
+async function markSeen(){
+  const key=chatKey;
+  if(admin||seenBusy||!session||key!==session.key||!chatBox.isConnected||document.visibilityState!=='visible')return;
+  const last=Math.max(0,...chatDocs.filter(m=>m.from==='a').map(m=>m.at));
+  if(last<=seenAt)return;
+  seenBusy=true;const ref=db.doc('chat/'+key+'/msgs/seen');
+  try{await ref.delete()}catch(e){}
+  try{await ref.set({from:'s',text:'__seen__',at:last});seenAt=last}catch(e){}
+  seenBusy=false;
+}
+document.addEventListener('visibilitychange',markSeen);
 function renderMsgs(list,key){
+  setTimeout(markSeen,300);
   const mine=admin?'a':'s',out=[];let last='',prev=null,sep=false;
   list.sort((a,b)=>a.at-b.at).forEach(m=>{
     const dk=new Date(m.at).toDateString();
@@ -1237,6 +1251,7 @@ function renderMsgs(list,key){
     if(!sep&&m.from!==mine&&m.at>chatSeen){sep=true;out.push(el('div',{className:'newsep',textContent:'— رسائل جديدة —'}))}
     const nxt=list[list.indexOf(m)+1],tail=!(nxt&&nxt.from===m.from&&nxt.at-m.at<3e5&&new Date(nxt.at).toDateString()===dk);
     out.push(bubble(m,m.from===mine,key,tail));prev=m;
+    if(admin&&m.from==='a'&&m.at<=seenAt&&!list.some(x=>x.from==='a'&&x.at>m.at&&x.at<=seenAt))out.push(el('small',{textContent:'👁 تمت المشاهدة',style:'align-self:flex-end;opacity:.7;font-size:.75rem'}));
   });
   chatBox.replaceChildren(...(out.length?out:[el('div',{className:'empty',textContent:'ابدأ المحادثة بإرسال رسالة 👋'})]));
 }
@@ -1248,11 +1263,11 @@ const sendAdmin=async()=>{if(chatKey&&aText.value.trim())try{await say(chatKey,'
 let chatSeen=0;
 let chatLeft=false,chatDocs=[];
 function openChat(key){
-  if(key===chatKey){if(chatLeft&&key){chatLeft=false;chatSeen=store.get('liv:read:'+(admin?'a':'s')+':'+key)||0;renderMsgs(chatDocs,key)}return}
+  if(key===chatKey){setTimeout(markSeen,300);if(chatLeft&&key){chatLeft=false;chatSeen=store.get('liv:read:'+(admin?'a':'s')+':'+key)||0;renderMsgs(chatDocs,key)}return}
   chatSeen=key?store.get('liv:read:'+(admin?'a':'s')+':'+key)||0:0;
-  if(chatStop)chatStop();chatStop=null;chatKey=key;chatBox.replaceChildren();
+  if(chatStop)chatStop();chatStop=null;chatKey=key;seenAt=0;chatDocs=[];chatBox.replaceChildren();
   queueMicrotask(badges);
-  if(key)chatStop=db.collection('chat/'+key+'/msgs').onSnapshot(q=>{chatDocs=q.docs.map(x=>({id:x.id,...x.data()}));renderMsgs(chatDocs,key)},fail);
+  if(key)chatStop=db.collection('chat/'+key+'/msgs').onSnapshot(q=>{const all=q.docs.map(x=>({id:x.id,...x.data()}));seenAt=all.find(m=>m.id==='seen')?.at||0;chatDocs=all.filter(m=>m.id!=='seen');renderMsgs(chatDocs,key)},fail);
 }
 async function whatsapp(text){
   try{await say(session.key,'s',text);msg.value='';alert_.textContent='✓ تم الإرسال'}catch(e){alert_.textContent='لم يتم الإرسال.'}
@@ -1450,7 +1465,7 @@ const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'ت�
 document.querySelector('header').append(bellBtn,chatTop,logoutTop);document.body.append(sheet,el('div',{className:'sheetback'}));
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
-  if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.map(x=>x.data());badges()},()=>{});
+  if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.filter(x=>x.id!=='seen').map(x=>x.data());badges()},()=>{});
 }
 const rsubs={},reqAll={};
 function watchReqs(x,k){
@@ -1881,7 +1896,7 @@ async function doBackup(){
   try{
     const all=async p=>docs(await db.collection(p).get()),chats=[],requests=[];
     for(const [type,list] of [['seller',sellers],['driver',drivers]])for(const x of list){if(!x.pin)continue;const k=await keyOf(x.name,x.pin),who={type,id:x.id,name:x.name};
-      chats.push({...who,messages:await all('chat/'+k+'/msgs')});
+      chats.push({...who,messages:(await all('chat/'+k+'/msgs')).filter(m=>m.text!=='__seen__')});
       if(type==='seller')requests.push({...who,items:await all('views/'+k+'/reqs')})}
     const st=await getDoc(doc(fs,'settings/prices'));
     const data={parcels:rawParcels,sellers,drivers,deposits,receipts,expenses,claims,adj,blist,archive:await all('archive'),logs:await all('logs'),settings:st.exists()?st.data():null,chats,requests,exportedAt:Date.now()};
