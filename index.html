@@ -969,7 +969,7 @@ function callRow(p,always){
 }
 let onModalClose=null,modalMake=null,modalSig='';
 function showParcel(id){
-  const make=()=>{const p=admin?parcels.find(x=>x.id===id):session&&session.items.find(x=>x.id===id);return p&&{t:p.item,n:admin?[blackBanner(p),fullCard(p,true),ctInfo(p),cancelNote(p),retInfo(p),causeBox(p),adminCt(p),...infoBits(p),pickBtnA(p),attBox(p),callRow(p,true),el('div',{className:'acts'},labelBtn(p),tplBtn(p),linkBtn(p),claimBtn(p)),timeline(p)]:session.role==='driver'?[task(p),cancelNote(p),retInfo(p),...(fin(p)?[]:infoBits(p)),pickBtn(p),timeline(p)]:[fullCard(p,false),ctInfo(p),cancelNote(p),retInfo(p),...infoBits(p),callRow(p),el('div',{className:'acts'},labelBtn(p),linkBtn(p)),timeline(p)],sig:JSON.stringify([p,reports[id]])}};
+  const make=()=>{const p=admin?parcels.find(x=>x.id===id):session&&session.items.find(x=>x.id===id);return p&&{t:p.item,n:admin?[blackBanner(p),fullCard(p,true),ctInfo(p),cancelNote(p),retInfo(p),editRfee(p),causeBox(p),adminCt(p),...infoBits(p),pickBtnA(p),attBox(p),callRow(p,true),el('div',{className:'acts'},labelBtn(p),tplBtn(p),linkBtn(p),claimBtn(p)),timeline(p)]:session.role==='driver'?[task(p),cancelNote(p),retInfo(p),...(fin(p)?[]:infoBits(p)),pickBtn(p),timeline(p)]:[fullCard(p,false),ctInfo(p),cancelNote(p),retInfo(p),...infoBits(p),callRow(p),el('div',{className:'acts'},labelBtn(p),linkBtn(p)),timeline(p)],sig:JSON.stringify([p,reports[id]])}};
   const m=make();if(m)openModal(m.t,m.n,make);
 }
 function refreshModal(){
@@ -1477,6 +1477,9 @@ const KC={9:'#b388ff',0:'#3f5f9e',2:'#d64545',3:'#8d99ae',4:'#2a9d63',5:'#d64545
 const stCol=p=>{const k=kind(p);return k===1?(atAdmin(p)?'#2a9d63':'#fb8c00'):KC[k]||'#8d99ae'};
 const atAdmin=p=>!!p.col||!(+p.cash>0)||!p.driver;
 const preCancel=p=>p.status===2&&p.pk===1,askPre=p=>askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()),'مبلغ الإلغاء');
+const editRfee=p=>p.returned?el('button',{style:'width:100%;margin:8px 0',textContent:'✏️ تعديل '+(p.pk===1?'مبلغ الإلغاء':'رسوم الإرجاع')+' ('+money(+p.rfee||0)+')',onclick:async()=>{
+  if((p.rfeeSettled||p.rdPaid)&&!await ask('هذا المبلغ دخل في خلاص سابق، وتعديله لا يغيّر ما تم دفعه. تكمّل؟'))return;
+  askRfee([p],m=>save({...p,rfee:m[p.id]||0}).then(()=>closeModal()),p.pk===1?'مبلغ الإلغاء':'رسوم الإرجاع')}}):el('span');
 const lab=p=>{if(preCancel(p))return 'ملغى قبل الاستلام من البائع';const k=kind(p);return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
 let reconSig='',reconBusy=false,depsLoaded=false;
 async function allocCol(driverId,extra=0,skipId=null){
