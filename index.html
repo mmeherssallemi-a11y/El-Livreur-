@@ -391,6 +391,13 @@ html,body,body *{touch-action:pan-x pan-y}
 .sheet:not([hidden])~.sheetback{display:block}
 .sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 html:has(.sheet:not([hidden])),body:has(.sheet:not([hidden])){overflow:hidden!important;overscroll-behavior:none}
+
+/* خانات التأشير: شكل موحّد */
+input[type=checkbox]{-webkit-appearance:none!important;appearance:none!important;box-sizing:border-box!important;display:inline-grid!important;place-content:center;flex:none!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;margin:0!important;padding:0!important;border:2px solid var(--mute)!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;vertical-align:middle;cursor:pointer;transition:background .15s,border-color .15s}
+input[type=checkbox]::after{content:'';width:5px;height:10px;margin-top:-3px;border:solid #14213d;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s}
+input[type=checkbox]:checked{background:#fca311!important;border-color:#fca311!important}
+input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+input[type=checkbox]:focus-visible{outline:2px solid #fca311;outline-offset:2px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -431,7 +438,7 @@ function setDelegations(select,governorate,selected=''){
   select.disabled=!governorate;
   if(selected&&(DELEGATIONS[governorate]||[]).includes(selected))select.value=selected;
 }
-const ST=['في الطريق','تم توصيله ولم يتم خلاص البائع','ملغى ولم يعد للتاجر','في الانتظار','تم توصيله وتم خلاص البائع','ملغى وتمت إعادته للتاجر','تم تعيين الموزع','','','تم التأجيل'],ORDER=[3,6,0,9,1,4,2,5],kind=p=>p.status===1&&p.paid?4:p.status===2&&p.returned?5:(p.status===0||p.status===3)&&p.contact===3?9:p.status===3&&p.driver?6:p.status,app=document.getElementById('app');
+const ST=['في الطريق','تم توصيله ولم يتم خلاص البائع','ملغى ولم يعد للتاجر','في الانتظار','تم توصيله وتم خلاص البائع','ملغى وتمت إعادته للتاجر','تم تعيين الموزع','','','تم التأجيل'],ORDER=[3,6,0,9,1,4,2,5],kind=p=>p.status===1&&p.paid?4:p.status===2&&(p.returned||p.pk===1)?5:(p.status===0||p.status===3)&&p.contact===3?9:p.status===3&&p.driver?6:p.status,app=document.getElementById('app');
 let db,owner,preview=false,sellers=[],parcels=[],filter=-1,seller='';
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const money=n=>(+n||0).toFixed(3)+' د.ت';
@@ -459,7 +466,7 @@ function card0(p,edit){
   const k=kind(p);
   const pick=admin&&selMode&&p.status===3;
   return el('div',{className:'row compact s'+k+(pick&&selSet.has(p.id)?' picked':''),style:'--c:'+stCol(p),onclick:()=>pick?toggleSel(p.id):showParcel(p.id)},...(pick?[el('span',{className:'chk',textContent:selSet.has(p.id)?'☑':'☐'})]:[]),
-    el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:(fin(p)?[p.delegation]:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:'']).filter(Boolean).join(' · ')}),...(p.status===2&&p.contact===2?[chipEl('⚠️ أُلغي بعد موافقة الزبون','#d64545')]:[]),...(p.pk===1?[chipEl('📥 انتظار الاستلام من البائع','#fb8c00')]:[]),...(p.note?[chipEl('📝 ملاحظة','#d64545')]:[]),...(p.attempts>0?[el('span',{className:'ctchip',style:'--c:#fb8c00',textContent:'🔁 محاولات: '+p.attempts})]:[]),...((p.status===0||p.status===3)?[el('span',{className:'ctchip',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')})]:[])),
+    el('div',{className:'l'},el('strong',{textContent:p.item}),el('small',{textContent:(fin(p)?[p.delegation]:[p.client,p.delegation||p.address,p.address&&p.delegation?p.address:'']).filter(Boolean).join(' · ')}),...(p.status===2&&p.contact===2?[chipEl('⚠️ أُلغي بعد موافقة الزبون','#d64545')]:[]),...(p.pk===1&&p.status!==2?[chipEl('📥 انتظار الاستلام من البائع','#fb8c00')]:[]),...(p.note?[chipEl('📝 ملاحظة','#d64545')]:[]),...(p.attempts>0?[el('span',{className:'ctchip',style:'--c:#fb8c00',textContent:'🔁 محاولات: '+p.attempts})]:[]),...((p.status===0||p.status===3)?[el('span',{className:'ctchip',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')})]:[])),
     ...((!admin&&session&&session.role==='driver')?[el('div',{className:'r'},el('b',{textContent:money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'من الزبون'}),el('small',{textContent:'حصتك '+money(p.dfee)}),el('span',{className:'pill',textContent:lab(p)}))]:[el('div',{className:'r'},el('b',{textContent:money(p.price??p.cash)}),el('small',{textContent:'توصيل '+money(p.fee)}),el('span',{className:'pill',textContent:lab(p)}))]));
 }
 function fullCard(p,edit){
@@ -475,7 +482,7 @@ function fullCard(p,edit){
   if(edit){
     const sel=el('select',{className:'status s'+kind(p)},...ORDER.map(i=>new Option(ST[i],i,false,i===kind(p))));
     sel.setAttribute('aria-label','حالة الطرد');
-    sel.onchange=async()=>{const i=+sel.value;if(!await ask('هل تؤكد تغيير حالة هذا الطرد إلى: '+ST[i]+'؟')){sel.value=String(kind(p));return}if(i===5){askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()));sel.value=String(kind(p));return}save({...p,status:i===4?1:i===5?2:i,paid:i===4,returned:i===5})};
+    sel.onchange=async()=>{const i=+sel.value;if(!await ask('هل تؤكد تغيير حالة هذا الطرد إلى: '+ST[i]+'؟')){sel.value=String(kind(p));return}if((i===2||i===5)&&p.pk===1){askPre(p);sel.value=String(kind(p));return}if(i===5){askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()));sel.value=String(kind(p));return}save({...p,status:i===4?1:i===5?2:i,paid:i===4,returned:i===5})};
     c.append(sel,driverPick(p));
   }else c.append(el('div',{className:'s'+kind(p),textContent:ST[kind(p)]+extra(p)}));
   if(edit&&p.status===2){
@@ -1045,11 +1052,23 @@ const sendReport=async(p,status,reason='',contact=p.contact||0,cnote=p.cnote||''
   catch(e){tell('لم يتم الإرسال. تأكد من الاتصال، أو اطلب من الإدارة تحديث الطرد.')}
 };
 const sendContact=(p,c,note='')=>sendReport(p,p.status,p.reason||'',c,note,(c===1||c===3)?(p.attempts||0)+1:(p.attempts||0));
+const ctOpen=new Set(),ctDate=new Set();
 function contactCtl(p){
-  const c=p.contact||0,d=el('input',{type:'date',value:p.cnote||''});
-  return el('div',{className:'ctl'},el('small',{textContent:'📞 حالة الاتصال بالزبون: '+CT[c]+(c===3&&p.cnote?' ('+p.cnote+')':'')}),
-    el('div',{className:'ctrow'},...[[1,'❌ تعذّر الاتصال'],[2,'✅ موافق على التوصيل']].map(([v,t])=>el('button',{className:c===v?'main':'',textContent:t,onclick:()=>sendContact(p,v)}))),
-    el('div',{className:'acts'},d,el('button',{className:c===3?'main':'',textContent:'🗓️ تأجيل',onclick:()=>d.value?sendContact(p,3,d.value):d.focus()})));
+  const c=p.contact||0,d=el('input',{type:'date',min:isoDay(),value:p.cnote||''});
+  const box=el('div',{className:'ctl'},el('small',{textContent:'📞 حالة الاتصال بالزبون: '+CT[c]+(c===3&&p.cnote?' ('+p.cnote+')':'')}));
+  const paint=()=>{
+    while(box.children.length>1)box.lastChild.remove();
+    if(!ctOpen.has(p.id))return box.append(el('div',{className:'ctrow'},
+      el('button',{className:c===1?'main':'',textContent:'❌ تعذّر الاتصال',onclick:()=>sendContact(p,1)}),
+      el('button',{className:c>1?'main':'',textContent:'📞 تم الاتصال',onclick:()=>{ctOpen.add(p.id);paint()}})));
+    const done=()=>{ctOpen.delete(p.id);ctDate.delete(p.id)};
+    box.append(el('div',{className:'ctrow',style:'grid-template-columns:repeat(3,1fr)'},
+      el('button',{textContent:'✅ موافقة',onclick:()=>{done();sendContact(p,2);paint()}}),
+      el('button',{textContent:'✖️ رفض',onclick:async()=>{if(!await ask('الزبون رفض الطرد؟ سيتم إلغاؤه.'))return;done();sendReport(p,2,'الزبون رفض الاستلام',p.contact||0,p.cnote||'',(p.attempts||0)+1,p.pk||0,'customer')}}),
+      el('button',{textContent:'🗓️ تأجيل',onclick:()=>{ctDate.add(p.id);paint()}})));
+    if(ctDate.has(p.id))box.append(el('div',{className:'acts'},d,el('button',{className:'main',textContent:'تأكيد التأجيل',onclick:()=>{if(!d.value)return d.focus();done();sendContact(p,3,d.value);paint()}})));
+  };
+  paint();return box;
 }
 const ctInfo=p=>(p.status===0||p.status===3)?el('div',{className:'ctinfo',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')}):el('span');
 function task(p){
@@ -1334,9 +1353,9 @@ const TERMS=[
 ['9. حقوقك','يمكنك طلب الاطلاع على معطياتك أو تصحيحها أو حذفها لدى إدارة EL Livreur، وفق القانون التونسي.'],
 ['10. التعديلات والقانون','قد نعدّل هذه الشروط، ونطلب موافقتك من جديد عند أي تغيير مهم. تخضع الشروط للقانون التونسي.']];
 function termsRow(){
-  const c=el('input',{type:'checkbox',checked:agreed,style:'width:26px;height:26px;min-height:0;flex:none'});
-  const row=el('div',{id:'termsRow'},c,el('span',{textContent:'وافقت على'}),el('button',{className:'linkbtn',textContent:'سياسات وشروط التطبيق',style:'text-decoration:underline',onclick:()=>{gView='terms';render();scrollTo(0,0)}}));
-  const paint=()=>row.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:16px;padding:12px;border-radius:16px;border:2px solid '+(termsWarn?'#e5383b;background:rgba(229,56,59,.25);box-shadow:0 0 16px #e5383b':'transparent');
+  const c=el('input',{type:'checkbox',checked:agreed});
+  const row=el('div',{id:'termsRow'},c,el('span',{textContent:'وافقت على',style:'font-size:.9rem',onclick:()=>c.click()}),el('button',{className:'linkbtn',textContent:'سياسات وشروط التطبيق',style:'text-decoration:underline;font-size:.9rem;width:auto;padding:4px 0;margin:0',onclick:()=>{gView='terms';render();scrollTo(0,0)}}));
+  const paint=()=>row.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding:8px 12px;border-radius:16px;border:2px solid '+(termsWarn?'#e5383b;background:rgba(229,56,59,.25);box-shadow:0 0 16px #e5383b':'transparent');
   c.onchange=()=>{agreed=c.checked;if(agreed)termsWarn=false;paint();try{localStorage.setItem('liv:terms',agreed?TERMS_V:0)}catch(e){}};
   paint();return row}
 async function enterSpace(v){
@@ -1442,7 +1461,8 @@ function watchReqs(x,k){
 const KC={9:'#b388ff',0:'#3f5f9e',2:'#d64545',3:'#8d99ae',4:'#2a9d63',5:'#d64545',6:'#3f5f9e'},CC=['#8d99ae','#d64545','#2a9d63','#b388ff'];
 const stCol=p=>{const k=kind(p);return k===1?(atAdmin(p)?'#2a9d63':'#fb8c00'):KC[k]||'#8d99ae'};
 const atAdmin=p=>!!p.col||!(+p.cash>0)||!p.driver;
-const lab=p=>{const k=kind(p);return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
+const preCancel=p=>p.status===2&&p.pk===1,askPre=p=>askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()),'مبلغ الإلغاء');
+const lab=p=>{if(preCancel(p))return 'ملغى قبل الاستلام من البائع';const k=kind(p);return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
 let reconSig='',reconBusy=false,depsLoaded=false;
 async function allocCol(driverId,extra=0,skipId=null){
   let pool=sumOf(deposits.filter(x=>x.driver===driverId&&x.id!==skipId),'a')+extra+1e-9;
@@ -1714,6 +1734,7 @@ function attentionGroups(){
   const pq=pendingReqs();if(pq.length)g.push({i:'🆕',t:'طلبات طرود جديدة من البائعين',n:pq.length,c:'#3f5f9e',reqs:true});
   if(pwreqs.length)g.push({i:'🔑',t:'طلبات كلمة المرور',n:pwreqs.length,c:'#d64545',pw:true});
   const old=parcels.filter(p=>p.status===3&&now-p.at>864e5);if(old.length)g.push({i:'⏳',t:'طرود تنتظر أكثر من 24 ساعة',n:old.length,c:'#fb8c00',list:old});
+  const pre=parcels.filter(p=>preCancel(p)&&!p.returned);if(pre.length)g.push({i:'💰',t:'إلغاءات تنتظر تحديد المبلغ',n:pre.length,c:'#d64545',list:pre});
   const post=parcels.filter(p=>open(p)&&p.contact===3&&p.cnote&&p.cnote<=today);if(post.length)g.push({i:'🗓️',t:'تأجيلات حان موعدها',n:post.length,c:'#b388ff',list:post});
   const att=parcels.filter(p=>open(p)&&(p.attempts||0)>=ALERTS.attempts&&(p.attAck||0)<p.attempts);if(att.length)g.push({i:'🔁',t:'طرود تجاوزت عدد المحاولات',n:att.length,c:'#d64545',list:att});
   const late=lateDrivers().filter(x=>x.late);if(late.length)g.push({i:'🛵',t:'موزعون عندهم فلوس متأخرة',n:late.length,c:'#fb8c00',late});
@@ -1764,7 +1785,7 @@ function diffEvents(b,p,who,t){
   if((p.pk||0)===2&&(b.pk||0)!==2)out.push(ev('تم استلام الطرد من البائع'));
   if(p.col&&!b.col)out.push(ev('استلمت الإدارة مال الطرد من الموزع'));
   if(p.paid&&!b.paid)out.push(ev('خلاص البائع'));
-  if(p.returned&&!b.returned)out.push(ev('إرجاع الطرد للتاجر'+(p.rfee>0?' (رسوم الإرجاع '+money(p.rfee)+')':'')));
+  if(p.returned&&!b.returned)out.push(ev((p.pk===1?'تحديد مبلغ الإلغاء':'إرجاع الطرد للتاجر')+(p.rfee>0?(p.pk===1?' (':' (رسوم الإرجاع ')+money(p.rfee)+')':'')));
   return out;
 }
 function timeline(p){
@@ -1778,10 +1799,10 @@ const TP=new URLSearchParams(location.search).get('t');
 const aVolN=el('input',{type:'number',min:'0'}),aVolD=el('input',{type:'number',step:'0.5',min:'0'}),aGoal=el('input',{type:'number',min:'0'});
 const qSlot=el('input',{placeholder:'وقت التسليم المفضّل (اختياري)، مثل: بعد 17:00'}),qNote=el('input',{placeholder:'ملاحظة للموزع (هشّ، اتصل قبل الوصول…)'}),qPickup=el('input',{type:'checkbox'});
 const chipEl=(t,c)=>el('span',{className:'ctchip',style:'--c:'+c,textContent:t});
-function infoBits(p){return [p.note?el('div',{className:'ctinfo',style:'--c:#d64545',textContent:'📝 ملاحظة: '+p.note}):el('span'),p.slot?el('div',{className:'ctinfo',style:'--c:#3f5f9e',textContent:'🕒 وقت مفضّل: '+p.slot}):el('span'),(p.pk===1||p.pk===2)?el('div',{className:'ctinfo',style:'--c:'+(p.pk===1?'#fb8c00':'#2a9d63'),textContent:p.pk===1?'📥 في انتظار الاستلام من البائع':'📦 تم الاستلام من البائع'}):el('span')]}
+function infoBits(p){return [p.note?el('div',{className:'ctinfo',style:'--c:#d64545',textContent:'📝 ملاحظة: '+p.note}):el('span'),p.slot?el('div',{className:'ctinfo',style:'--c:#3f5f9e',textContent:'🕒 وقت مفضّل: '+p.slot}):el('span'),(p.pk===1&&p.status!==2||p.pk===2)?el('div',{className:'ctinfo',style:'--c:'+(p.pk===1?'#fb8c00':'#2a9d63'),textContent:p.pk===1?'📥 في انتظار الاستلام من البائع':'📦 تم الاستلام من البائع'}):el('span')]}
 const sendPickup=p=>sendReport(p,p.status,p.reason||'',p.contact||0,p.cnote||'',p.attempts||0,2);
-const pickBtn=p=>p.pk===1?el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'📥 تم الاستلام من البائع',onclick:async()=>await ask('تأكيد استلام الطرد من البائع؟')&&sendPickup(p)}):el('span');
-const pickBtnA=p=>p.pk===1?el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'✅ تم الاستلام من البائع',onclick:()=>save({...p,pk:2})}):el('span');
+const pickBtn=p=>p.pk===1&&p.status!==2?el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'📥 تم الاستلام من البائع',onclick:async()=>await ask('تأكيد استلام الطرد من البائع؟')&&sendPickup(p)}):el('span');
+const pickBtnA=p=>preCancel(p)&&!p.returned?el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'💰 حدّد مبلغ الإلغاء',onclick:()=>askPre(p)}):p.pk===1&&p.status!==2?el('button',{className:'main',style:'width:100%;margin:8px 0',textContent:'✅ تم الاستلام من البائع',onclick:()=>save({...p,pk:2})}):el('span');
 const isBlack=ph=>{const d=(ph||'').replace(/\D/g,'').slice(-8);return d.length===8?blist.find(x=>x.id===d):null};
 const blackBanner=p=>{const b=isBlack(p.phone);return b?el('div',{className:'ctinfo',style:'--c:#d64545;margin-bottom:8px',textContent:'🚫 هذا الرقم في القائمة السوداء'+(b.reason?': '+b.reason:'')}):el('span')};
 function card(p,edit){
@@ -1802,7 +1823,7 @@ async function saveDoc(s,rec,logText){
   log(logText);showReceipt({...rec,id});
 }
 function returnsModal(s){
-  const l=parcels.filter(p=>p.seller===s.id&&p.status===2&&!p.returned),pick=new Set(l.map(p=>p.id));
+  const l=parcels.filter(p=>p.seller===s.id&&p.status===2&&!p.returned&&p.pk!==1),pick=new Set(l.map(p=>p.id));
   const fees={},rows=l.map(p=>{const cb=el('input',{type:'checkbox',checked:true,onchange:()=>{cb.checked?pick.add(p.id):pick.delete(p.id)}}),fi=el('input',{type:'number',step:'0.001',min:'0',placeholder:'رسوم الإرجاع',style:'width:110px;min-height:34px',oninput:()=>{fees[p.id]=+fi.value||0}});return el('label',{className:'prow'},el('span',{textContent:p.item+' · '+(p.client||'')+(p.reason?' — '+p.reason:'')}),el('span',{style:'display:flex;gap:6px;align-items:center'},fi,cb))});
   openModal('مخزن الإرجاع — '+(s.company||s.name)+' ('+l.length+')',l.length?[...rows,el('button',{className:'main',style:'width:100%;margin-top:10px',textContent:'↩️ تسليم المحدّد للبائع + وصل إرجاع',onclick:async e=>{
     const sel=l.filter(p=>pick.has(p.id));if(!sel.length)return;if(!sel.every(p=>fees[p.id]>0)){tell('لازم تدخّل رسوم الإرجاع لكل طرد محدّد');return}e.target.disabled=true;
@@ -2036,11 +2057,11 @@ function causeBox(p){
 function retInfo(p){
   if(!(p.returned&&+p.rfee>0))return el('span');
   const v=+p.rfee,t=admin?'↩️ رسوم الإرجاع '+money(v)+' — الموزع '+money(v/2)+' · الشركة '+money(v/2):(session&&session.role==='driver')?'↩️ حصتك من رسوم الإرجاع: '+money(v/2):'↩️ رسوم الإرجاع المستحقة عليك: '+money(v)+(p.rfeeSettled?' (تم خصمها)':'');
-  return el('div',{className:'ctinfo',style:'--c:#d64545',textContent:t});
+  return el('div',{className:'ctinfo',style:'--c:#d64545',textContent:p.pk===1?t.replace('رسوم الإرجاع','مبلغ الإلغاء'):t});
 }
-function askRfee(list,cb){
-  const m={},rows=list.map(p=>{const i=el('input',{type:'number',step:'0.001',min:'0',placeholder:'0.000'});i.oninput=()=>{m[p.id]=+i.value||0;note.textContent=list.length===1?(m[p.id]>0?'الموزع: '+money(m[p.id]/2)+' · الشركة: '+money(m[p.id]/2):''):''};return el('label',{},p.item+' — رسوم الإرجاع (دينار)',i)}),note=el('small');
-  openModal('رسوم الإرجاع',[el('div',{className:'form'},el('small',{textContent:'تُقسَّم الرسوم مناصفةً بين الموزع والشركة، وتظهر في كل الحسابات وتُخصم من مستحقات البائع.'}),...rows,note,el('button',{className:'main',textContent:'✅ تأكيد الإرجاع',onclick:()=>{if(!list.every(p=>m[p.id]>0)){note.textContent='⚠️ لازم تدخّل رسوم الإرجاع (أكبر من 0)';return}cb(m)}}))]);
+function askRfee(list,cb,title='رسوم الإرجاع'){
+  const m={},rows=list.map(p=>{const i=el('input',{type:'number',step:'0.001',min:'0',placeholder:'0.000'});i.oninput=()=>{m[p.id]=+i.value||0;note.textContent=list.length===1?(m[p.id]>0?'الموزع: '+money(m[p.id]/2)+' · الشركة: '+money(m[p.id]/2):''):''};return el('label',{},p.item+' — '+title+' (دينار)',i)}),note=el('small');
+  openModal(title,[el('div',{className:'form'},el('small',{textContent:'تُقسَّم الرسوم مناصفةً بين الموزع والشركة، وتظهر في كل الحسابات وتُخصم من مستحقات البائع.'}),...rows,note,el('button',{className:'main',textContent:'✅ تأكيد',onclick:()=>{if(!list.every(p=>m[p.id]>=0)){note.textContent='⚠️ لازم تدخّل المبلغ (0 إذا ما فما شي)';return}cb(m)}}))]);
 }
 /* تحديث الشاشة المفتوحة عند وصول تغيير، دون مقاطعة الكتابة */
 let liveT;
