@@ -365,7 +365,8 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .hfull{width:100%}.htop{align-items:center}.htop .persel{margin:0;flex:none}
 .form.trk{grid-template-columns:1fr auto;gap:6px;padding:10px 12px}.trk>*{grid-column:1/-1;min-width:0}.trk>input{grid-column:1}.trk>button{grid-column:2}.trk h2,.trk p{margin:0}
 .gsearch{width:85%;margin-inline:auto;padding:8px}.gsearch input{width:100%}
-.sub.finbar{position:sticky;top:calc(var(--hh,64px) + var(--st,52px) + 10px);z-index:7;width:86%;margin-inline:auto}
+.sub.finbar{position:sticky;top:calc(var(--hh,64px) + var(--st,52px) + 10px);z-index:7;width:100%;margin-inline:auto}
+.sub.finbar button{flex:1 1 0;min-width:0;padding-inline:2px;font-size:.74rem;line-height:1.3}
 .backtip{position:fixed;inset:auto 0 90px;margin:auto;width:max-content;max-width:90%;background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:99;pointer-events:none}
 .netlock{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:var(--bg,#111);color:var(--ink,#13262f)}.netlock[hidden]{display:none}
 /* كل بطاقات الطرود بنفس الارتفاع */
@@ -499,7 +500,7 @@ function fullCard(p,edit){
 let arcS='',arcD='';
 let fDrv='';const fDrvSel=el('select',{onchange:()=>{fDrv=fDrvSel.value;renderOwner()}}),arcBox=el('div'),arcSel=el('select',{onchange:()=>{arcS=arcSel.value;renderOwner()}}),arcDrv=el('select',{onchange:()=>{arcD=arcDrv.value;renderOwner()}});
 let arcKind=4;
-const tabK=p=>kind(p)===10?2:kind(p),FINISHED=[4,2,5,10],FIN_TABS=[[4,'✅ الموصَلة'],[2,'✖️ الملغاة'],[5,'↩️ أُرجعت للبائع']],FIN_TXT={4:'موصَل ومُسدّد',2:'ملغى',5:'أُرجع للبائع'};
+const tabK=p=>kind(p),FINISHED=[4,2,5,10],FIN_TABS=[[4,'✅ الموصَلة'],[10,'🚫 قبل الاستلام'],[2,'✖️ لم تُرجَع'],[5,'↩️ أُرجعت']],FIN_TXT={4:'موصَل ومُسدّد',10:'ملغى قبل الاستلام',2:'ملغى (لم يُرجَع بعد)',5:'أُرجع للبائع'};
 const finChips=base=>el('div',{className:'sub finbar'},...FIN_TABS.map(([k,t])=>el('button',{className:arcKind===k?'main':'',textContent:t+' ('+base.filter(p=>tabK(p)===k).length+')',onclick:()=>{arcKind=k;admin?renderOwner():render()}})));
 function renderArchive(opts){
   arcSel.replaceChildren(new Option('كل البائعين',''),...opts());arcSel.value=arcS;
@@ -2055,7 +2056,7 @@ function navLoadOnce(role){
     if(role==='a'){if(n.page&&(n.page==='me'||PAGES[n.page]))page=n.page;if(['list','done','add'].includes(n.trackSub))trackSub=n.trackSub;if(['stats','reports','closing','more','log'].includes(n.statSub))statSub=n.statSub;if(['list','add','prices'].includes(n.sellerSub))sellerSub=n.sellerSub;if(['list','add'].includes(n.driverSub))driverSub=n.driverSub}
     else if(role==='s'){if(['home','orders','stats','chat','me'].includes(n.sPage))sPage=n.sPage;if(['list','done','add'].includes(n.sSub))sSub=n.sSub}
     else{if(['home','todo','done','money','chat','me'].includes(n.dTab))dTab=n.dTab;if(['ok','bad'].includes(n.dDone))dDone=n.dDone}
-    if([4,2,5].includes(n.arcKind))arcKind=n.arcKind;
+    if([4,10,2,5].includes(n.arcKind))arcKind=n.arcKind;
   }catch(e){}
 }
 const retShare=p=>p.returned?(+p.rfee||0)/2:0;
