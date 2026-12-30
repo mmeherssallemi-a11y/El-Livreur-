@@ -1396,19 +1396,21 @@ function guestPage(){
   return [go('start','→ رجوع','linkbtn'),brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox];
 }
 const guestBox=el('div');
-let gOpen=false;
+let gOpen=false,gTab='open';
 const gRow=p=>card(p,true);
 function drawGuests(){
   const pl=p=>[p.delegation,p.address].filter(Boolean).join(' · ')||'📌 الموقع الحالي (GPS)';
-  guestBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طلبات الأفراد ('+guests.length+')'}),...guests.map(g=>el('div',{className:'form'},
+  const mine=f=>parcels.filter(p=>p.guest&&f(p)).sort((a,b)=>b.at-a.at);
+  const open=mine(p=>p.status!==1&&p.status!==2),fin=mine(p=>p.status===1),canc=mine(p=>p.status===2);
+  guestBox.replaceChildren(subTabs([['open','📋 المتابعة ('+(guests.length+open.length)+')'],['done','🏁 المنتهية ('+fin.length+')'],['cancel','✖️ الملغاة ('+canc.length+')']],gTab,k=>gTab=k),...(gTab==='open'?[el('div',{className:'panel'},el('h2',{textContent:'📦 طلبات الأفراد ('+guests.length+')'}),...guests.map(g=>el('div',{className:'form'},
     el('b',{textContent:g.item+(g.desc?' · '+g.desc:'')+' · '+money(g.fee)+' (يدفع '+g.payer+')'}),
     g.from.gps?el('a',{className:'callbtn',href:mapUrl(g.from.gps),target:'_blank',rel:'noopener',textContent:'📍 من: موقع المرسل (اضغط لفتح الخريطة)'}):el('div',{textContent:'من: '+pl(g.from)}),el('a',{href:'tel:'+g.sender,textContent:'📞 المرسل '+g.sender}),
     el('div',{textContent:'إلى: '+pl(g.to)}),el('a',{href:'tel:'+g.phone,textContent:'📞 '+g.client+' '+g.phone}),
     el('small',{textContent:'كود الاستلام: '+g.rc}),
     el('button',{className:'main',textContent:'✅ قبول الطلب وتعيين موزع',onclick:e=>gAccept(g,e.currentTarget)}),
     el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟')){await db.doc('track/g'+g.id).set({removed:true,at:Date.now()});await db.doc('guestReqs/'+g.id).delete()}}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
-    el('h2',{textContent:'🚚 طرود الأفراد'}),...parcels.filter(p=>p.guest&&p.status!==1).sort((a,b)=>b.at-a.at).map(gRow),
-    el('details',{open:gOpen,ontoggle:e=>gOpen=e.target.open},el('summary',{textContent:'✅ الواصلة ('+parcels.filter(p=>p.guest&&p.status===1).length+')'}),...parcels.filter(p=>p.guest&&p.status===1).sort((a,b)=>b.at-a.at).map(gRow)));
+    el('h2',{textContent:'🚚 طرود الأفراد'}),...open.map(gRow)]
+    :(gTab==='done'?fin:canc).length?(gTab==='done'?fin:canc).map(gRow):[el('p',{className:'note',textContent:'لا توجد طرود في هذه القائمة.'})]));
 }
 async function gAccept(g,btn){
   btn.disabled=true;
