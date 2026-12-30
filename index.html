@@ -1298,7 +1298,9 @@ function gPlace(label){
 const gFrom=gPlace('📍 من أين نأخذ الطرد؟'),gTo=gPlace('🏁 إلى أين نوصله؟'),
   gType=gSel('ما هو الطرد؟',['ظرف','علبة صغيرة','طرد كبير']),gDesc=gIn('وصف قصير (اختياري)'),
   gName=gIn('اسم المستلم'),gRPhone=gIn('هاتف المستلم','tel'),gPay=gSel('من يدفع التوصيل؟',['المرسل','المستلم']),
-  gPhone=gIn('رقم هاتفك','tel'),gSName=gIn('اسم المرسل'),gOk=el('input',{type:'checkbox'}),gPrice=el('strong'),gMsg=el('p',{className:'s2'});
+  gPhone=gIn('رقم هاتفك','tel'),gSName=gIn('اسم المرسل'),
+  gAdvOn=el('input',{type:'checkbox',onchange:()=>{gAdv.hidden=!gAdvOn.checked;if(!gAdvOn.checked)gAdv.value=''}}),gAdv=el('input',{placeholder:'المبلغ بالدينار',type:'number',inputMode:'decimal',min:'0',step:'0.1',hidden:true}),
+  gAdvRow=el('label',{className:'prow'},'💵 فما فلوس يلزم الموزع يدفعها',gAdvOn),gOk=el('input',{type:'checkbox'}),gPrice=el('strong'),gMsg=el('p',{className:'s2'});
 const mapUrl=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g),gMap=el('a',{className:'callbtn',target:'_blank',rel:'noopener',textContent:'🗺️ شاهد موقعك على الخريطة',hidden:true});
 const gpsBtn=el('button',{type:'button',textContent:'📌 استعمل موقعي الحالي',onclick:()=>navigator.geolocation?.getCurrentPosition(p=>{gFrom.gps=p.coords.latitude+','+p.coords.longitude;gpsBtn.textContent='✅ تم تحديد موقعك';gFromHide(true);gMap.href=mapUrl(gFrom.gps);gMap.hidden=false;gFee()},()=>gpsBtn.textContent='تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً',{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
 function guestFee(from,to){
@@ -1314,14 +1316,16 @@ async function gSend(btn){
   if([...(gFrom.gps?[]:[gFrom.dlg,gFrom.addr]),gTo.dlg,gTo.addr,gType,gName,gPay,...(gRole==='recv'?[gSName]:[])].some(e=>!e.value.trim())){gMsg.textContent='أكمل كل الخانات.';return}
   if(!tel(gRPhone.value)||!tel(gPhone.value)){gMsg.textContent='رقم الهاتف يجب أن يتكون من 8 أرقام.';return}
   if(!gOk.checked){gMsg.textContent='يجب الموافقة على قائمة الممنوعات.';return}
-  if(!await confirmParcel(guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value}),[['المستلم',gName.value.trim()],['هاتف المستلم',gRPhone.value.trim()],['الولاية',gTo.gov.value],['المعتمدية',gTo.dlg.value],['العنوان',gTo.addr.value.trim()],['الأخذ من',gFrom.gps?'الموقع الحالي (GPS)':gFrom.dlg.value],['الطرد',gType.value],['يدفع التوصيل',gPay.value]]))return;
+  const adv=gAdvOn.checked?+gAdv.value:0;
+  if(gAdvOn.checked&&!(adv>0)){gMsg.textContent='أدخل المبلغ اللي يلزم الموزع يدفعو.';return}
+  if(!await confirmParcel(guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value}),[['المستلم',gName.value.trim()],['هاتف المستلم',gRPhone.value.trim()],['الولاية',gTo.gov.value],['المعتمدية',gTo.dlg.value],['العنوان',gTo.addr.value.trim()],['الأخذ من',gFrom.gps?'الموقع الحالي (GPS)':gFrom.dlg.value],['الطرد',gType.value],['يدفع التوصيل',gPay.value],['يدفعها الموزع',adv?money(adv):'']]))return;
   const pl=p=>({gov:p.gov.value,delegation:p.dlg.value,address:p.addr.value.trim(),gps:p.gps}),rc=String(1000+Math.floor(Math.random()*9000)),recv=gRole==='recv',me=normTel(recv?gRPhone.value:gPhone.value);
   btn.disabled=true;gMsg.textContent='جارٍ الإرسال…';
   const rid=uidNew();
-  try{await db.doc('guestReqs/'+rid).set({from:recv?{...pl(gFrom),address:'المرسل: '+gSName.value.trim()+' — '+gFrom.addr.value.trim()}:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value})||0,rc,at:Date.now()});
+  try{await db.doc('guestReqs/'+rid).set({from:{...(adv?{adv}:{}),...(recv?{...pl(gFrom),address:'المرسل: '+gSName.value.trim()+' — '+gFrom.addr.value.trim()}:pl(gFrom))},to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value})||0,rc,at:Date.now()});
     db.doc('byPhone/'+me+'/items/'+rid).set({item:gType.value,to:gTo.dlg.value,at:Date.now()}).catch(e=>console.warn(e));
     store.set('liv:mine',[{id:rid,rc,recv,item:gType.value,client:gName.value.trim(),to:gTo.dlg.value,at:Date.now()},...(store.get('liv:mine')||[])].slice(0,20));
-    [gFrom.addr,gTo.addr,gDesc,gName,gRPhone,...(recv?[gSName,gPhone]:[])].forEach(e=>e.value='');gOk.checked=false;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
+    [gFrom.addr,gTo.addr,gDesc,gName,gRPhone,...(recv?[gSName,gPhone]:[])].forEach(e=>e.value='');gOk.checked=false;gAdvOn.checked=false;gAdv.value='';gAdv.hidden=true;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
     gMsg.textContent='';gType.value=gPay.value=gTo.gov.value='';setDelegations(gTo.dlg,'');gFee();
     gView='home';render();scrollTo(0,0);tell('✅ وصل طلبك. كود الاستلام: '+rc+(recv?' (أعطيه للموزع وقت الاستلام).':' (أرسله للمستلم).'))}
   catch(e){gMsg.textContent='لم يتم الإرسال. حاول مرة أخرى.'}
@@ -1331,12 +1335,12 @@ const gForm=el('div',{className:'form'}),gH=t=>el('h3',{textContent:t}),
   gCheck=el('label',{className:'prow'},'لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)',gOk),
   gBtn=el('button',{className:'main',textContent:'تأكيد الطلب',onclick:e=>gSend(e.currentTarget)});
 function setRole(r){
-  if(r!==gRole){[gFrom.addr,gTo.addr,gName,gRPhone,gPhone,gSName].forEach(e=>e.value='');gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';gMsg.textContent='';gFee()}
+  if(r!==gRole){[gFrom.addr,gTo.addr,gName,gRPhone,gPhone,gSName].forEach(e=>e.value='');gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';gMsg.textContent='';gAdvOn.checked=false;gAdv.value='';gAdv.hidden=true;gFee()}
   gRole=r;const rc=r==='recv';
   gName.placeholder=rc?'اسمك':'اسم المستلم';gRPhone.placeholder=rc?'رقم هاتفك':'هاتف المستلم';gPhone.placeholder=rc?'هاتف المرسل':'رقم هاتفك';
   gForm.replaceChildren(el('h2',{textContent:rc?'📥 استقبل طرداً':'📦 أرسل طرداً'}),
-    ...(rc?[gH('👤 معطياتك (المستلم)'),gName,gRPhone,gH('👤 المرسل'),gSName,gPhone,...gFrom.nodes,...gTo.nodes,gType,gDesc]
-          :[gH('👤 معطياتك (المرسل)'),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone]),
+    ...(rc?[gH('👤 معطياتك (المستلم)'),gName,gRPhone,gH('👤 المرسل'),gSName,gPhone,...gFrom.nodes,...gTo.nodes,gType,gDesc,gAdvRow,gAdv]
+          :[gH('👤 معطياتك (المرسل)'),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone,gAdvRow,gAdv]),
     gPay,gPrice,gCheck,gBtn,gMsg);
 }
 setRole('send');
@@ -1422,7 +1426,7 @@ function drawGuests(){
     el('b',{textContent:g.item+(g.desc?' · '+g.desc:'')+' · '+money(g.fee)+' (يدفع '+g.payer+')'}),
     g.from.gps?el('a',{className:'callbtn',href:mapUrl(g.from.gps),target:'_blank',rel:'noopener',textContent:'📍 من: موقع المرسل (اضغط لفتح الخريطة)'}):el('div',{textContent:'من: '+pl(g.from)}),el('a',{href:'tel:'+g.sender,textContent:'📞 المرسل '+g.sender}),
     el('div',{textContent:'إلى: '+pl(g.to)}),el('a',{href:'tel:'+g.phone,textContent:'📞 '+g.client+' '+g.phone}),
-    el('small',{textContent:'كود الاستلام: '+g.rc}),
+    el('small',{textContent:'كود الاستلام: '+g.rc}),...(g.from.adv?[el('b',{className:'s2',textContent:'⚠️ الموزع يلزمو يدفع: '+money(g.from.adv)})]:[]),
     el('button',{className:'main',textContent:'✅ قبول الطلب وتعيين موزع',onclick:e=>gAccept(g,e.currentTarget)}),
     el('button',{textContent:'🗑️ حذف',onclick:async()=>{if(await ask('حذف هذا الطلب؟')){await db.doc('track/g'+g.id).set({removed:true,at:Date.now()});await db.doc('guestReqs/'+g.id).delete()}}}))),...(guests.length?[]:[el('p',{className:'note',textContent:'لا توجد طلبات جديدة.'})])),
     el('h2',{textContent:'🚚 طرود الأفراد'}),...open.map(gRow)]
@@ -1447,7 +1451,7 @@ function guestInfo(p){
   const f=p.from||{};
   return [el('div',{textContent:'📦 استلم من: '+([f.delegation,f.address].filter(Boolean).join('، ')||'موقع GPS')}),el('a',{href:'tel:'+p.sender,textContent:'📞 المرسل '+p.sender}),
     ...(f.gps||f.delegation?[el('a',{href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(f.gps||f.delegation+', '+f.address+', تونس'),className:'callbtn',target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),textContent:'📍 افتح مكان الاستلام على الخريطة'})]:[]),
-    el('b',{textContent:'💵 التوصيل يدفعه: '+p.payer})];
+    el('b',{textContent:'💵 التوصيل يدفعه: '+p.payer}),...(f.adv?[el('b',{className:'s2',textContent:'⚠️ الموزع يلزمو يدفع: '+money(f.adv)})]:[])];
 }
 function render(){
   if(booting){app.replaceChildren(el('div',{className:'splash'},el('div',{className:'lt',textContent:'🚚'}),el('b',{textContent:'EL Livreur · الليفرور'})));return}
