@@ -456,6 +456,7 @@ function summary(list,hide4){
       const b=el('button',{className:'ftile'+(filter===f?' on':''),style:'--c:'+c},el('i',{textContent:ic}),el('b',{textContent:f<0?list.length:list.filter(t).length}),el('span',{textContent:lb}));
       b.onclick=()=>{filter=filter===f?-1:f;render()};return b})))));
 }
+const stName=(p,i)=>p.guest&&(i===1||i===4)?'وصلت':ST[i];
 const extra=p=>p.status===2&&p.reason?'، السبب: '+p.reason:'';
 function route(p){
   const k=kind(p),bad=k===2||k===5||k===10,at=bad?50:{3:0,6:25,9:20,0:50,1:100,4:100}[k];
@@ -481,11 +482,11 @@ function fullCard(p,edit){
     ...[['الزبون',p.client],['العنوان',p.address],['الهاتف',p.phone]].filter(x=>x[1]).map(([k,v])=>el('small',{},k+': ',el('bdi',{textContent:v}))));
   c.append(...guestInfo(p),...(p.guest&&admin?[el('small',{textContent:'كود الاستلام: '+p.rc})]:[]),route(p));
   if(edit){
-    const sel=el('select',{className:'status s'+kind(p)},...ORDER.map(i=>new Option(ST[i],i,false,i===kind(p))));
+    const sel=el('select',{className:'status s'+kind(p)},...ORDER.filter(i=>!p.guest||(i!==1&&i!==4)||i===(kind(p)===4?4:1)).map(i=>new Option(stName(p,i),i,false,i===kind(p))));
     sel.setAttribute('aria-label','حالة الطرد');
-    sel.onchange=async()=>{const i=+sel.value;if(!await ask('هل تؤكد تغيير حالة هذا الطرد إلى: '+ST[i]+'؟')){sel.value=String(kind(p));return}if(i===10&&p.pk===2){tell('الطرد تم استلامه من البائع، ما ينجمش يكون ملغى قبل الاستلام.');sel.value=String(kind(p));return}if(i===10||((i===2||i===5)&&p.pk===1)){askPre({...p,pk:1});sel.value=String(kind(p));return}if(i===5){askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()));sel.value=String(kind(p));return}save({...p,status:i===4?1:i===5?2:i,paid:i===4,returned:i===5})};
+    sel.onchange=async()=>{const i=+sel.value;if(!await ask('هل تؤكد تغيير حالة هذا الطرد إلى: '+stName(p,i)+'؟')){sel.value=String(kind(p));return}if(i===10&&p.pk===2){tell('الطرد تم استلامه من البائع، ما ينجمش يكون ملغى قبل الاستلام.');sel.value=String(kind(p));return}if(i===10||((i===2||i===5)&&p.pk===1)){askPre({...p,pk:1});sel.value=String(kind(p));return}if(i===5){askRfee([p],m=>save({...p,status:2,paid:false,returned:true,rfee:m[p.id]||0}).then(()=>closeModal()));sel.value=String(kind(p));return}save({...p,status:i===4?1:i===5?2:i,paid:i===4,returned:i===5})};
     c.append(sel,driverPick(p));
-  }else c.append(el('div',{className:'s'+kind(p),textContent:ST[kind(p)]+extra(p)}));
+  }else c.append(el('div',{className:'s'+kind(p),textContent:stName(p,kind(p))+extra(p)}));
   if(edit&&p.status===2){
     const i=el('input',{placeholder:'سبب الإلغاء',value:p.reason||''});
     c.append(el('div',{className:'acts'},i,el('button',{textContent:'احفظ السبب',onclick:()=>save({...p,reason:i.value.trim()})})));
@@ -661,6 +662,7 @@ async function addParcel(){
   if(!pFee.value||+pFee.value<=0){alertBox.textContent='أدخل ثمن التوصيل.';return pFee.focus()}
   if(!pPay.value){alertBox.textContent='اختر طريقة الخلاص.';return pPay.focus()}
   if(pPay.value==='cash'&&!(+pPrice.value>0)){alertBox.textContent='أدخل ثمن الطرد.';return pPrice.focus()}
+  if(!await confirmParcel(+pFee.value,[['الزبون',pClient.value.trim()],['الهاتف',pPhone.value.trim()],['الولاية',govOf(pDelegation.value)],['المعتمدية',pDelegation.value],['العنوان',pAddr.value.trim()],['البضاعة',pItem.value.trim()],['ثمن الطرد',pPay.value==='cash'?money(+pPrice.value):pPay.selectedOptions[0].text]]))return;
   let img='';
   if(pImg.files[0])try{img=await shrink(pImg.files[0])}catch(e){alertBox.textContent='تعذّرت قراءة الصورة. اختر صورة أخرى.';return}
   let code;try{code=await reserveParcelCode()}catch(e){alertBox.textContent='تعذر حجز كود فريد للطرد. حاول مجدداً.';return}
@@ -1148,6 +1150,7 @@ async function sendReq(){
   const v=[[qItem,'البضاعة'],[qPay,'طريقة الخلاص'],[qClient,'اسم الزبون'],[qPhone,'هاتف الزبون'],[qAddr,'الولاية'],[qDel,'المعتمدية']].find(([e])=>!e.value.trim());
   if(v){qMsg.textContent='الخانة الناقصة: '+v[1];return}
   if(qPay.value==='cash'&&!(+qPrice.value>0)){qMsg.textContent='أدخل ثمن الطرد.';return}
+  if(!await confirmParcel(sFee(qDel.value),[['الزبون',qClient.value.trim()],['الهاتف',qPhone.value.trim()],['الولاية',qAddr.value],['المعتمدية',qDel.value],['البضاعة',qItem.value.trim()],['ثمن الطرد',qPay.value==='cash'?money(+qPrice.value):qPay.selectedOptions[0].text]]))return;
   try{await db.doc('views/'+session.key+'/reqs/'+uidNew()).set({item:qItem.value.trim(),pay:qPay.value,price:+qPrice.value||0,client:qClient.value.trim(),phone:qPhone.value.trim(),address:qAddr.value,delegation:qDel.value,slot:qSlot.value.trim(),note:qNote.value.trim(),pickup:qPickup.checked,state:'pending',at:Date.now()});
     [qItem,qPrice,qClient,qPhone,qSlot,qNote].forEach(e=>e.value='');qPickup.checked=false;qPay.value=qAddr.value='';qPrice.hidden=true;setDelegations(qDel,'');qFee.textContent='';qMsg.className='s1';qMsg.textContent='أُرسل الطلب. ينتظر موافقة الإدارة.'}
   catch(e){qMsg.className='s2';qMsg.textContent='لم يتم الإرسال.'}
@@ -1285,7 +1288,7 @@ aSel.onchange=async()=>{const x=sellers.find(v=>v.id===aSel.value)||drivers.find
 const adminPage=()=>{const cur=aSel.value;aSel.replaceChildren(new Option('اختر البائع أو الموزع',''),...sellers.map(x=>new Option(x.name,x.id)),...drivers.map(d=>new Option('🛵 '+d.name,'d:'+d.id)));aSel.value=cur;
   return[el('h2',{textContent:'💬 الرسائل'}),el('div',{className:'form msg-wrap'},contactsBox,chatHead,chatBox,composer(aText,sendAdmin))]};
 /* ===== إرسال طرد بدون حساب ===== */
-let gView='start',guests=[];
+let gView='start',gRole='send',guests=[];
 const gIn=(ph,type='text')=>el('input',{placeholder:ph,type}),gSel=(t,l)=>el('select',{},new Option(t,''),...l.map(x=>new Option(x,x)));
 function gPlace(label){
   const gov=gSel('اختر الولاية',Object.keys(DELEGATIONS)),dlg=el('select',{disabled:true},new Option('اختر الولاية أولاً','')),addr=gIn('العنوان بالتفصيل');
@@ -1295,7 +1298,7 @@ function gPlace(label){
 const gFrom=gPlace('📍 من أين نأخذ الطرد؟'),gTo=gPlace('🏁 إلى أين نوصله؟'),
   gType=gSel('ما هو الطرد؟',['ظرف','علبة صغيرة','طرد كبير']),gDesc=gIn('وصف قصير (اختياري)'),
   gName=gIn('اسم المستلم'),gRPhone=gIn('هاتف المستلم','tel'),gPay=gSel('من يدفع التوصيل؟',['المرسل','المستلم']),
-  gPhone=gIn('رقم هاتفك','tel'),gOk=el('input',{type:'checkbox'}),gPrice=el('strong'),gMsg=el('p',{className:'s2'});
+  gPhone=gIn('رقم هاتفك','tel'),gSName=gIn('اسم المرسل'),gOk=el('input',{type:'checkbox'}),gPrice=el('strong'),gMsg=el('p',{className:'s2'});
 const mapUrl=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g),gMap=el('a',{className:'callbtn',target:'_blank',rel:'noopener',textContent:'🗺️ شاهد موقعك على الخريطة',hidden:true});
 const gpsBtn=el('button',{type:'button',textContent:'📌 استعمل موقعي الحالي',onclick:()=>navigator.geolocation?.getCurrentPosition(p=>{gFrom.gps=p.coords.latitude+','+p.coords.longitude;gpsBtn.textContent='✅ تم تحديد موقعك';gFromHide(true);gMap.href=mapUrl(gFrom.gps);gMap.hidden=false;gFee()},()=>gpsBtn.textContent='تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً',{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
 function guestFee(from,to){
@@ -1308,23 +1311,35 @@ function gFromHide(h){[gFrom.gov,gFrom.dlg,gFrom.addr].forEach(e=>e.hidden=h)}
 function gFee(){const f=gTo.dlg.value&&(gFrom.gps||gFrom.dlg.value)?guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value}):null;gPrice.textContent=f!=null?'ثمن التوصيل التقديري: '+money(f):''}
 async function gSend(btn){
   const tel=v=>/^[0-9]{8}$/.test(v.replace(/\s|^\+216/g,''));
-  if([...(gFrom.gps?[]:[gFrom.dlg,gFrom.addr]),gTo.dlg,gTo.addr,gType,gName,gPay].some(e=>!e.value.trim())){gMsg.textContent='أكمل كل الخانات.';return}
+  if([...(gFrom.gps?[]:[gFrom.dlg,gFrom.addr]),gTo.dlg,gTo.addr,gType,gName,gPay,...(gRole==='recv'?[gSName]:[])].some(e=>!e.value.trim())){gMsg.textContent='أكمل كل الخانات.';return}
   if(!tel(gRPhone.value)||!tel(gPhone.value)){gMsg.textContent='رقم الهاتف يجب أن يتكون من 8 أرقام.';return}
   if(!gOk.checked){gMsg.textContent='يجب الموافقة على قائمة الممنوعات.';return}
-  const pl=p=>({gov:p.gov.value,delegation:p.dlg.value,address:p.addr.value.trim(),gps:p.gps}),rc=String(1000+Math.floor(Math.random()*9000));
+  if(!await confirmParcel(guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value}),[['المستلم',gName.value.trim()],['هاتف المستلم',gRPhone.value.trim()],['الولاية',gTo.gov.value],['المعتمدية',gTo.dlg.value],['العنوان',gTo.addr.value.trim()],['الأخذ من',gFrom.gps?'الموقع الحالي (GPS)':gFrom.dlg.value],['الطرد',gType.value],['يدفع التوصيل',gPay.value]]))return;
+  const pl=p=>({gov:p.gov.value,delegation:p.dlg.value,address:p.addr.value.trim(),gps:p.gps}),rc=String(1000+Math.floor(Math.random()*9000)),recv=gRole==='recv',me=normTel(recv?gRPhone.value:gPhone.value);
   btn.disabled=true;gMsg.textContent='جارٍ الإرسال…';
   const rid=uidNew();
-  try{await db.doc('guestReqs/'+rid).set({from:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value})||0,rc,at:Date.now()});
-    db.doc('byPhone/'+normTel(gPhone.value)+'/items/'+rid).set({item:gType.value,to:gTo.dlg.value,at:Date.now()}).catch(e=>console.warn(e));
-    store.set('liv:mine',[{id:rid,rc,item:gType.value,client:gName.value.trim(),to:gTo.dlg.value,at:Date.now()},...(store.get('liv:mine')||[])].slice(0,20));
-    [gFrom.addr,gTo.addr,gDesc,gName,gRPhone].forEach(e=>e.value='');gOk.checked=false;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
+  try{await db.doc('guestReqs/'+rid).set({from:recv?{...pl(gFrom),address:'المرسل: '+gSName.value.trim()+' — '+gFrom.addr.value.trim()}:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value})||0,rc,at:Date.now()});
+    db.doc('byPhone/'+me+'/items/'+rid).set({item:gType.value,to:gTo.dlg.value,at:Date.now()}).catch(e=>console.warn(e));
+    store.set('liv:mine',[{id:rid,rc,recv,item:gType.value,client:gName.value.trim(),to:gTo.dlg.value,at:Date.now()},...(store.get('liv:mine')||[])].slice(0,20));
+    [gFrom.addr,gTo.addr,gDesc,gName,gRPhone,...(recv?[gSName,gPhone]:[])].forEach(e=>e.value='');gOk.checked=false;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
     gMsg.textContent='';gType.value=gPay.value=gTo.gov.value='';setDelegations(gTo.dlg,'');gFee();
-    gView='home';render();scrollTo(0,0);tell('✅ وصل طلبك. كود الاستلام: '+rc+' (أرسله للمستلم).')}
+    gView='home';render();scrollTo(0,0);tell('✅ وصل طلبك. كود الاستلام: '+rc+(recv?' (أعطيه للموزع وقت الاستلام).':' (أرسله للمستلم).'))}
   catch(e){gMsg.textContent='لم يتم الإرسال. حاول مرة أخرى.'}
   btn.disabled=false;
 }
-const gForm=el('div',{className:'form'},el('h2',{textContent:'📦 أرسل طرداً'}),el('h3',{textContent:'👤 معطياتك (المرسل)'}),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone,gPay,gPrice,
-  el('label',{className:'prow'},'لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)',gOk),el('button',{className:'main',textContent:'تأكيد الطلب',onclick:e=>gSend(e.currentTarget)}),gMsg);
+const gForm=el('div',{className:'form'}),gH=t=>el('h3',{textContent:t}),
+  gCheck=el('label',{className:'prow'},'لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)',gOk),
+  gBtn=el('button',{className:'main',textContent:'تأكيد الطلب',onclick:e=>gSend(e.currentTarget)});
+function setRole(r){
+  if(r!==gRole){[gFrom.addr,gTo.addr,gName,gRPhone,gPhone,gSName].forEach(e=>e.value='');gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';gMsg.textContent='';gFee()}
+  gRole=r;const rc=r==='recv';
+  gName.placeholder=rc?'اسمك':'اسم المستلم';gRPhone.placeholder=rc?'رقم هاتفك':'هاتف المستلم';gPhone.placeholder=rc?'هاتف المرسل':'رقم هاتفك';
+  gForm.replaceChildren(el('h2',{textContent:rc?'📥 استقبل طرداً':'📦 أرسل طرداً'}),
+    ...(rc?[gH('👤 معطياتك (المستلم)'),gName,gRPhone,gH('👤 المرسل'),gSName,gPhone,...gFrom.nodes,...gTo.nodes,gType,gDesc]
+          :[gH('👤 معطياتك (المرسل)'),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone]),
+    gPay,gPrice,gCheck,gBtn,gMsg);
+}
+setRole('send');
 const mineBox=el('div');
 const mineSubs=[];
 function drawMine(){
@@ -1333,10 +1348,10 @@ function drawMine(){
   if(!l.length)return mineBox.replaceChildren();
   const active=el('div'),done=el('div'),sum=el('summary'),arch=el('details',{hidden:true},sum,done);
   const count=()=>{arch.hidden=!done.children.length;sum.textContent='✅ الطرود الواصلة ('+done.children.length+')'};
-  mineBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طرودي المرسلة'}),active,arch));
+  mineBox.replaceChildren(el('div',{className:'panel'},el('h2',{textContent:'📦 طرودي'}),active,arch));
   l.forEach(x=>{
     const st=el('b',{textContent:'…'}),code=el('small',{dir:'auto'}),
-      card=el('div',{className:'form'},el('strong',{textContent:x.item+' ← '+x.client+' · '+x.to}),st,code,el('small',{textContent:'كود الاستلام (أرسله للمستلم): '+x.rc}),
+      card=el('div',{className:'form'},el('strong',{textContent:(x.recv?'📥 ':'📤 ')+x.item+' ← '+x.client+' · '+x.to}),st,code,el('small',{textContent:(x.recv?'كود الاستلام (أعطيه للموزع): ':'كود الاستلام (أرسله للمستلم): ')+x.rc}),
         el('button',{textContent:'🗑️ إخفاء من القائمة',onclick:async()=>{if(await ask('إخفاء هذا الطرد؟ لن تتمكن من استرجاعه.')){store.set('liv:mine',(store.get('liv:mine')||[]).filter(y=>y.id!==x.id));drawMine()}}}));
     active.append(card);
     mineSubs.push(onSnapshot(doc(fs,'track/g'+x.id),d=>{
@@ -1347,7 +1362,7 @@ function drawMine(){
   });
 }
 const normTel=v=>v.replace(/\s/g,'').replace(/^(\+|00)216/,'');
-const fTel=gIn('رقم هاتف المرسل','tel'),fOut=el('div');
+const fTel=gIn('رقم هاتفك','tel'),fOut=el('div');
 async function findMine(){
   const ph=normTel(fTel.value);
   if(!/^[0-9]{8}$/.test(ph)){fOut.textContent='أدخل رقماً من 8 أرقام.';return}
@@ -1357,7 +1372,7 @@ async function findMine(){
     const cards=await Promise.all(l.map(async x=>{
       const d=await getDoc(doc(fs,'track/g'+x.id)),v=d.exists()?d.data():null;
       return el('div',{className:'form'},el('strong',{textContent:x.item+' ← '+x.to}),el('small',{textContent:new Date(x.at).toLocaleDateString('fr-TN')}),
-        ...((store.get('liv:mine')||[]).filter(y=>y.id===x.id).map(y=>el('small',{textContent:'كود الاستلام (أرسله للمستلم): '+y.rc}))),el('b',{textContent:!v?'⏳ بانتظار قبول الإدارة':v.removed?'✖️ ألغت الإدارة هذا الطرد':trackText(v)}),...(v&&v.code?[el('small',{dir:'auto',textContent:'كود التتبع: '+v.code})]:[]))}));
+        ...((store.get('liv:mine')||[]).filter(y=>y.id===x.id).map(y=>el('small',{textContent:(y.recv?'كود الاستلام (أعطيه للموزع): ':'كود الاستلام (أرسله للمستلم): ')+y.rc}))),el('b',{textContent:!v?'⏳ بانتظار قبول الإدارة':v.removed?'✖️ ألغت الإدارة هذا الطرد':trackText(v)}),...(v&&v.code?[el('small',{dir:'auto',textContent:'كود التتبع: '+v.code})]:[]))}));
     fOut.replaceChildren(...(cards.length?cards:[el('p',{className:'note',textContent:'لا توجد طرود بهذا الرقم.'})]));
   }catch(e){fOut.textContent='تعذّر البحث. حاول مرة أخرى.'}
 }
@@ -1393,7 +1408,7 @@ function guestPage(){
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('start','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
   
-  return [go('start','→ رجوع','linkbtn'),brand,mineBox,go('send','📦 أرسل طرداً','main'),findBox];
+  return [go('start','→ رجوع','linkbtn'),brand,mineBox,...[['send','📤 نبعث طرد'],['recv','📥 نستقبل طرد']].map(([r,t])=>el('button',{className:'main',textContent:t,style:'width:100%;margin:8px 0',onclick:()=>{setRole(r);gView='send';render();scrollTo(0,0)}})),findBox];
 }
 const guestBox=el('div');
 let gOpen=false,gTab='open';
@@ -1489,7 +1504,7 @@ const preCancel=p=>p.status===2&&p.pk===1,askPre=p=>askRfee([p],m=>save({...p,st
 const editRfee=p=>p.returned?el('button',{style:'width:100%;margin:8px 0',textContent:'✏️ تعديل '+(p.pk===1?'مبلغ الإلغاء':'رسوم الإرجاع')+' ('+money(+p.rfee||0)+')',onclick:async()=>{
   if((p.rfeeSettled||p.rdPaid)&&!await ask('هذا المبلغ دخل في خلاص سابق، وتعديله لا يغيّر ما تم دفعه. تكمّل؟'))return;
   askRfee([p],m=>save({...p,rfee:m[p.id]||0}).then(()=>closeModal()),p.pk===1?'مبلغ الإلغاء':'رسوم الإرجاع')}}):el('span');
-const lab=p=>{if(preCancel(p))return 'ملغى قبل الاستلام من البائع';const k=kind(p);return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
+const lab=p=>{if(preCancel(p))return 'ملغى قبل الاستلام من البائع';const k=kind(p);if(p.guest&&(k===1||k===4))return 'وصلت';return k!==1?ST[k]:atAdmin(p)?'الأموال عند الإدارة · لم يُخلَّص البائع':'الأموال عند الموزع'};
 let reconSig='',reconBusy=false,depsLoaded=false;
 async function allocCol(driverId,extra=0,skipId=null){
   let pool=sumOf(deposits.filter(x=>x.driver===driverId&&x.id!==skipId),'a')+extra+1e-9;
@@ -1657,7 +1672,6 @@ async function scanQR(){
 }
 /* ===== رفع طرود CSV (البائع) ===== */
 function parseCSV(t){const rows=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'&&t[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===','||ch===';'){r.push(c);c=''}else if(ch==='\n'){r.push(c);rows.push(r);r=[];c=''}else if(ch!=='\r')c+=ch}if(c||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
-const govOf=d=>Object.keys(DELEGATIONS).find(g=>DELEGATIONS[g].includes(d))||'';
 async function importCSV(file,m){
   const rows=parseCSV((await file.text()).replace(/^\ufeff/,'')).slice(1);let ok=0,bad=0;
   for(const r of rows){const [item,pay,price,client,phone,deleg]=r.map(x=>(x||'').trim()),gov=govOf(deleg),pm=/أونلاين|online/i.test(pay)?'online':'cash';
@@ -2104,6 +2118,14 @@ function liveRefresh(){
 function dialogBox(text,okText,cancel){return new Promise(res=>{
   const d=el('dialog',{className:'ask'}),end=v=>{d.close();d.remove();res(v)};
   d.append(el('div',{className:'askic',textContent:cancel?'⚠️':'🔔'}),el('p',{textContent:text}),el('div',{className:'askb'},...(cancel?[el('button',{textContent:'إلغاء',onclick:()=>end(false)})]:[]),el('button',{className:'main',textContent:okText,onclick:()=>end(true)})));
+  d.addEventListener('cancel',e=>{e.preventDefault();end(false)});document.body.append(d);d.showModal();
+})}
+function confirmParcel(fee,rows){return new Promise(res=>{
+  const d=el('dialog',{className:'ask'}),end=v=>{d.close();d.remove();res(v)};
+  d.append(el('h2',{textContent:'راجع قبل التأكيد',style:'margin:0 0 8px'}),
+    el('div',{style:'text-align:center;margin:8px 0'},el('small',{textContent:'ثمن التوصيل'}),el('div',{textContent:fee!=null?money(fee):'—',style:'font-size:34px;font-weight:900;color:#fb8c00'})),
+    ...rows.filter(r=>r[1]).map(([k,v])=>el('div',{style:'display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #8884'},el('small',{textContent:k}),el('b',{textContent:v,dir:'auto'}))),
+    el('div',{className:'askb'},el('button',{textContent:'✏️ تعديل',onclick:()=>end(false)}),el('button',{className:'main',textContent:'✅ تأكيد',onclick:()=>end(true)})));
   d.addEventListener('cancel',e=>{e.preventDefault();end(false)});document.body.append(d);d.showModal();
 })}
 function ask(text,okText='تأكيد'){return dialogBox(text,okText,true)}
