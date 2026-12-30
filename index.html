@@ -1297,9 +1297,15 @@ const gFrom=gPlace('📍 من أين نأخذ الطرد؟'),gTo=gPlace('🏁 إ
   gName=gIn('اسم المستلم'),gRPhone=gIn('هاتف المستلم','tel'),gPay=gSel('من يدفع التوصيل؟',['المرسل','المستلم']),
   gPhone=gIn('رقم هاتفك','tel'),gOk=el('input',{type:'checkbox'}),gPrice=el('strong'),gMsg=el('p',{className:'s2'});
 const mapUrl=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g),gMap=el('a',{className:'callbtn',target:'_blank',rel:'noopener',textContent:'🗺️ شاهد موقعك على الخريطة',hidden:true});
-const gpsBtn=el('button',{type:'button',textContent:'📌 استعمل موقعي الحالي',onclick:()=>navigator.geolocation?.getCurrentPosition(p=>{gFrom.gps=p.coords.latitude+','+p.coords.longitude;gpsBtn.textContent='✅ تم تحديد موقعك';gFromHide(true);gMap.href=mapUrl(gFrom.gps);gMap.hidden=false},()=>gpsBtn.textContent='تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً',{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
+const gpsBtn=el('button',{type:'button',textContent:'📌 استعمل موقعي الحالي',onclick:()=>navigator.geolocation?.getCurrentPosition(p=>{gFrom.gps=p.coords.latitude+','+p.coords.longitude;gpsBtn.textContent='✅ تم تحديد موقعك';gFromHide(true);gMap.href=mapUrl(gFrom.gps);gMap.hidden=false;gFee()},()=>gpsBtn.textContent='تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً',{enableHighAccuracy:true,timeout:15000,maximumAge:0})});
+function guestFee(from,to){
+  const d=to.delegation,g=(from.gps||'').split(',').map(Number),a=from.gps?g:GEO[from.delegation],b=GEO[d];
+  if(!a||!b)return FEES[d]??null;
+  const base=DIST.full&&GEO[DIST.base]?hav(GEO[DIST.base],a):0;
+  return tierFee((base+hav(a,b))*DIST.factor);
+}
 function gFromHide(h){[gFrom.gov,gFrom.dlg,gFrom.addr].forEach(e=>e.hidden=h)}
-function gFee(){const f=FEES[gTo.dlg.value];gPrice.textContent=f!=null?'ثمن التوصيل التقديري: '+money(f):''}
+function gFee(){const f=gTo.dlg.value&&(gFrom.gps||gFrom.dlg.value)?guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value}):null;gPrice.textContent=f!=null?'ثمن التوصيل التقديري: '+money(f):''}
 async function gSend(btn){
   const tel=v=>/^[0-9]{8}$/.test(v.replace(/\s|^\+216/g,''));
   if([...(gFrom.gps?[]:[gFrom.dlg,gFrom.addr]),gTo.dlg,gTo.addr,gType,gName,gPay].some(e=>!e.value.trim())){gMsg.textContent='أكمل كل الخانات.';return}
@@ -1308,7 +1314,7 @@ async function gSend(btn){
   const pl=p=>({gov:p.gov.value,delegation:p.dlg.value,address:p.addr.value.trim(),gps:p.gps}),rc=String(1000+Math.floor(Math.random()*9000));
   btn.disabled=true;gMsg.textContent='جارٍ الإرسال…';
   const rid=uidNew();
-  try{await db.doc('guestReqs/'+rid).set({from:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:FEES[gTo.dlg.value]||0,rc,at:Date.now()});
+  try{await db.doc('guestReqs/'+rid).set({from:pl(gFrom),to:pl(gTo),item:gType.value,desc:gDesc.value.trim(),client:gName.value.trim(),phone:gRPhone.value.trim(),sender:gPhone.value.trim(),payer:gPay.value,fee:guestFee({delegation:gFrom.dlg.value,gps:gFrom.gps},{delegation:gTo.dlg.value})||0,rc,at:Date.now()});
     db.doc('byPhone/'+normTel(gPhone.value)+'/items/'+rid).set({item:gType.value,to:gTo.dlg.value,at:Date.now()}).catch(e=>console.warn(e));
     store.set('liv:mine',[{id:rid,rc,item:gType.value,client:gName.value.trim(),to:gTo.dlg.value,at:Date.now()},...(store.get('liv:mine')||[])].slice(0,20));
     [gFrom.addr,gTo.addr,gDesc,gName,gRPhone].forEach(e=>e.value='');gOk.checked=false;gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';
@@ -1407,7 +1413,7 @@ function drawGuests(){
 async function gAccept(g,btn){
   btn.disabled=true;
   try{const code=await reserveParcelCode();
-    const ok=await save({id:'g'+g.id,guest:true,seller:'',code,item:g.item+(g.desc?' · '+g.desc:''),price:0,cash:0,fee:+FEES[g.to.delegation]||0,client:g.client,phone:g.phone,address:g.to.address,delegation:g.to.delegation,
+    const ok=await save({id:'g'+g.id,guest:true,seller:'',code,item:g.item+(g.desc?' · '+g.desc:''),price:0,cash:0,fee:+guestFee(g.from,g.to)||0,client:g.client,phone:g.phone,address:g.to.address,delegation:g.to.delegation,
       sender:g.sender,from:g.from,payer:g.payer,rc:g.rc,date:new Date().toLocaleDateString('fr-TN'),status:3,at:Date.now()});
     if(ok)await db.doc('guestReqs/'+g.id).delete();else btn.disabled=false}
   catch(e){btn.disabled=false;alertBox.textContent='تعذّر قبول الطلب.'}
@@ -1953,7 +1959,7 @@ function kmInfo(sid,d){const sel=sellers.find(x=>x.id===sid);if(!sel||!sel.dlg||
 const pFeeInfo=el('small');
 const sGov=el('select',{onchange:()=>setDelegations(sDlg,sGov.value)},new Option('ولاية البائع (مكان جمع البضاعة)',''),...Object.keys(DELEGATIONS).map(x=>new Option(x,x))),sDlg=el('select',{disabled:true},new Option('اختر الولاية أولاً',''));
 const dd=()=>{distDirty=true};
-const dBaseG=el('select',{onchange:()=>{setDelegations(dBaseD,dBaseG.value);dd()}},...Object.keys(DELEGATIONS).map(x=>new Option(x,x))),dBaseD=el('select',{onchange:dd}),dFull=el('input',{type:'checkbox',onchange:dd}),dFactor=el('input',{type:'number',step:'0.05',min:'1',oninput:dd}),dOver=el('input',{type:'number',step:'0.5',min:'0',oninput:dd}),dTier=[0,1,2,3].map(()=>[el('input',{type:'number',min:'1',oninput:dd}),el('input',{type:'number',step:'0.5',min:'0',oninput:dd})]);
+const dBaseG=el('select',{onchange:()=>{setDelegations(dBaseD,dBaseG.value);dd()}},...Object.keys(DELEGATIONS).map(x=>new Option(x,x))),dBaseD=el('select',{onchange:dd}),dFull=el('input',{type:'checkbox',onchange:dd}),dFactor=el('input',{type:'number',step:'0.05',min:'1',oninput:dd}),dOver=el('input',{type:'number',step:'0.5',min:'0',oninput:dd}),dTier=[0,1,2,3,4,5].map(()=>[el('input',{type:'number',min:'1',oninput:dd}),el('input',{type:'number',step:'0.5',min:'0',oninput:dd})]);
 const flatD=Object.values(DELEGATIONS).flat(),cA=el('select',{},...flatD.map(x=>new Option('البائع: '+x,x))),cB=el('select',{},...flatD.map(x=>new Option('الزبون: '+x,x))),cOut=el('p',{className:'s1'});
 const calc=()=>{const k=routeKm(cA.value,cB.value);cOut.textContent=k==null?'—':'≈ '+Math.round(k)+' كم → '+money(tierFee(k))};cA.onchange=cB.onchange=calc;
 const readDist=()=>({base:dBaseD.value||DIST.base,full:dFull.checked,factor:+dFactor.value||1.3,tiers:(t=>t.length?t:DIST.tiers)(dTier.map(([a,b])=>[+a.value,+b.value]).filter(([a,b])=>a>0&&b>0).sort((x,y)=>x[0]-y[0])),over:+dOver.value||18});
