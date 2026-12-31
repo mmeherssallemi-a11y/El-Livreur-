@@ -391,6 +391,9 @@ header .bell.bell:not(.menub){display:none}.bell.menub{left:12px;font-size:1.1re
 .seg{display:flex;gap:4px}.seg button{flex:1;padding:4px}.seg button[aria-pressed=true]{border:2px solid #fb8c00}
 .linkbtn.linkbtn.backbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:fit-content!important;flex:0 0 auto!important;align-self:flex-start!important;justify-self:start!important;min-height:34px;margin:4px 0;padding:4px 14px;font-size:.85rem;font-weight:800;border-radius:22px;background:linear-gradient(135deg,#ffb23f,#fb8c00)!important;color:#14213d;box-shadow:0 6px 16px rgba(251,133,0,.32)!important}
 .linkbtn.backbtn::before{content:"→";font-size:1.1rem;line-height:1}html[dir=ltr] .linkbtn.backbtn::before{content:"←"}
+.rv{display:grid;gap:8px;text-align:center}.rvsum{font-size:2.2rem;font-weight:800;color:#fb8c00}
+.rvline{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.rvline b{text-align:end}
+.rvacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rv button{min-height:46px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -971,7 +974,7 @@ function callRow(p,always){
 }
 let onModalClose=null,modalMake=null,modalSig='';
 function showParcel(id){
-  const make=()=>{const p=admin?parcels.find(x=>x.id===id):session&&session.items.find(x=>x.id===id);return p&&{t:p.item,n:admin?[blackBanner(p),fullCard(p,true),ctInfo(p),cancelNote(p),retInfo(p),editRfee(p),causeBox(p),adminCt(p),...infoBits(p),pickBtnA(p),attBox(p),callRow(p,true),el('div',{className:'acts'},labelBtn(p),tplBtn(p),linkBtn(p),claimBtn(p)),timeline(p)]:session.role==='driver'?[task(p),cancelNote(p),retInfo(p),...(fin(p)?[]:infoBits(p)),pickBtn(p),timeline(p)]:[fullCard(p,false),ctInfo(p),cancelNote(p),retInfo(p),...infoBits(p),callRow(p),el('div',{className:'acts'},labelBtn(p),linkBtn(p)),timeline(p)],sig:JSON.stringify([p,reports[id]])}};
+  const make=()=>{const p=admin?parcels.find(x=>x.id===id):session&&session.items.find(x=>x.id===id);return p&&{t:p.item,n:admin?[blackBanner(p),fullCard(p,true),ctInfo(p),cancelNote(p),retInfo(p),editRfee(p),causeBox(p),adminCt(p),...infoBits(p),pickBtnA(p),attBox(p),callRow(p,true),el('div',{className:'acts'},labelBtn(p),tplBtn(p),linkBtn(p),claimBtn(p)),timeline(p)]:session.role==='driver'?[task(p),cancelNote(p),retInfo(p),...(fin(p)?[]:infoBits(p)),timeline(p)]:[fullCard(p,false),ctInfo(p),cancelNote(p),retInfo(p),...infoBits(p),callRow(p),el('div',{className:'acts'},labelBtn(p),linkBtn(p)),timeline(p)],sig:JSON.stringify([p,reports[id]])}};
   const m=make();if(m)openModal(m.t,m.n,make);
 }
 function refreshModal(){
@@ -1073,14 +1076,37 @@ function contactCtl(p){
 }
 const ctInfo=p=>(p.status===0||p.status===3)?el('div',{className:'ctinfo',style:'--c:'+CC[p.contact||0],textContent:'📞 '+CT[p.contact||0]+(p.contact===3&&p.cnote?' — '+p.cnote:'')}):el('span');
 function task(p){
-  const tel=(p.phone||'').replace(/\D/g,''),why=el('input',{placeholder:'سبب التعذر'}),cs=el('select',{},new Option('الإلغاء بسبب الزبون','customer'),new Option('بسبب الموزع','driver'),new Option('بسبب البائع / البضاعة','seller'),new Option('ظرف آخر','other')),open=p.status===0||p.status===3;
-  const top=el('div',{className:'top'},el('strong',{textContent:fin(p)?'طرد منتهٍ':p.client}),el('span',{className:'pill',textContent:lab(p)}));
-  const pend=open&&p.dstatus!==undefined&&p.dstatus!==p.status?el('small',{textContent:'⏳ في انتظار تأكيد الإدارة: '+ST[p.dstatus]}):el('span');
-  return el('div',{className:'row s'+p.status},top,el('div',{className:'cash',textContent:(p.payer==='المرسل'?'تأخذ من المرسل: ':'تأخذ من الزبون: ')+money((+p.cash||0)+(+p.fee||0))}),el('small',{textContent:'🏍️ حصتك: '+money(p.dfee)}),el('div',{textContent:'📍 '+p.delegation+(fin(p)?'':'، '+p.address)}),...(fin(p)?[]:guestInfo(p)),pend,
-    ...(open?[el('div',{className:'quick two'},link('📞 اتصال','tel:'+tel),link('💬 واتساب','https://wa.me/'+(tel.length===8?'216':'')+tel+'?text='+encodeURIComponent('السلام عليكم، معاك الموزع متاع EL Livreur. أنا في الثنية بطردك.')))]:[]),
-    ...(open?[contactCtl(p),el('button',{textContent:'🚚 انطلقت',onclick:()=>sendReport(p,0)})]:[]),
-    moreBox(p.id,[el('small',{textContent:'📦 '+p.item+' · '+p.code}),route(p),...(open?[el('div',{className:'quick'},link('🗺️ الخريطة','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.delegation+', '+p.address+', تونس'))),el('details',{},el('summary',{textContent:'تعذّر التوصيل؟'}),cs,why,el('button',{textContent:'أرسل السبب',onclick:async()=>why.value.trim()?await ask('تأكيد التعذّر؟')&&sendReport(p,2,why.value.trim(),p.contact||0,p.cnote||'',p.attempts||0,p.pk||0,cs.value):why.focus()}))]:[])]),
-    ...(open?[el('button',{className:'main',textContent:'✅ تم التوصيل',onclick:async()=>p.guest?codeModal(p):await ask('تأكيد التوصيل؟')&&sendReport(p,1)})]:[]));
+  const tel=(p.phone||'').replace(/\D/g,''),open=p.status===0||p.status===3,c=p.contact||0;
+  const ids=k=>new Set(store.get(k)||[]),mark=(k,on)=>{const s=ids(k);on?s.add(p.id):s.delete(p.id);store.set(k,[...s])};
+  const again=()=>{if(!modal.hidden)showParcel(p.id)};
+  const btn=(t,fn,main)=>el('button',{className:main?'main':'',textContent:t,onclick:async()=>{if(await fn()!==false)again()}});
+  const row=(...n)=>el('div',{className:'rvacts'},...n);
+  const line=(a,b)=>el('div',{className:'rvline'},el('span',{textContent:a}),el('b',{textContent:b}));
+  const date=el('input',{type:'date',min:isoDay(),hidden:true,onchange:async()=>{if(!date.value)return;if(p.status===0){mark('liv:redo',true);mark('liv:arr',false)}ctOpen.delete(p.id);await sendContact(p,3,date.value);again()}});
+  const later=()=>el('button',{textContent:'🗓️ تأجيل',onclick:()=>{date.hidden=false;date.focus()}});
+  const refuse=t=>btn(t,async()=>{if(await ask('الزبون رفض الطرد؟ سيتم إلغاؤه.','رفض'))await sendReport(p,2,'رفض الاستلام',c,p.cnote||'',(p.attempts||0)+1,p.pk||0,'customer')});
+  const msg=link('💬 رسالة','https://wa.me/'+(tel.length===8?'216':'')+tel+'?text='+encodeURIComponent('السلام عليكم، معاك الموزع متاع EL Livreur بخصوص طردك.'));
+  const call=link('📞 اتصال','tel:'+tel);
+  call.onclick=()=>{ctOpen.add(p.id);setTimeout(again,800)};
+  let step=[];
+  if(open){
+    const gone=p.status===0&&c!==3&&!ids('liv:redo').has(p.id);
+    if(gone&&!ids('liv:arr').has(p.id))step=[btn('📍 وصلت',()=>mark('liv:arr',true),true)];
+    else if(gone)step=[btn('✅ تم التسليم',async()=>{if(p.guest){codeModal(p);return false}if(await ask('تأكيد التوصيل؟'))await sendReport(p,1)},true),row(refuse('✖️ رفض الاستلام'),later()),date];
+    else if(c!==2){
+      step=[el('div',{className:'quick two'},call,msg)];
+      if(ctOpen.has(p.id)||c===1)step.push(row(btn('✅ تم الاتصال وموافق',async()=>{ctOpen.delete(p.id);await sendContact(p,2)},true),btn('❌ تعذّر الاتصال',()=>sendContact(p,1))),row(refuse('✖️ رفض'),later()),date);
+    }else if(p.pk!==2)step=[btn('📦 تم الاستلام',async()=>{if(await ask('تأكيد استلام الطرد؟'))await sendPickup(p)},true)];
+    else step=[btn('🚚 انطلقت',async()=>{mark('liv:redo',false);await sendReport(p,0)},true)];
+  }
+  return el('div',{className:'rv'},
+    el('small',{textContent:p.payer==='المرسل'?'تأخذ من المرسل':'تأخذ من الزبون'}),
+    el('div',{className:'rvsum',textContent:money((+p.cash||0)+(+p.fee||0))}),
+    line('المستلم',p.client),line('الهاتف',p.phone||'—'),line('المعتمدية',p.delegation||'—'),line('العنوان',fin(p)?'—':p.address||'—'),line('الطرد',p.item+' · '+p.code),line('حصتك',money(p.dfee)),line('الحالة',lab(p)),
+    ...(c?[line('الاتصال',CT[c]+(c===3&&p.cnote?' ('+p.cnote+')':''))]:[]),
+    ...(fin(p)?[]:guestInfo(p)),
+    ...(open?[link('🗺️ الخريطة','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.delegation+', '+p.address+', تونس'))]:[]),
+    ...step);
 }
 function drawTasks(){
   const q=norm(dFind.value),l=session.items.filter(p=>(dTab==='todo'?(p.status===0||p.status===3):(dDone==='ok'?p.status===1:p.status===2))&&norm([p.client,p.phone,p.delegation,p.item,p.code].join(' ')).includes(q)&&!(dTab==='todo'&&!q&&postponed(p))).sort((a,b)=>(ord()[b.id]||0)-(ord()[a.id]||0)||b.at-a.at);
@@ -2326,7 +2352,7 @@ onAuthStateChanged(auth,u=>{
 /* القائمة الجانبية + الوضع + اللغة */
 (()=>{
 const lang=store.get('liv:lang')==='fr'?'fr':'ar';
-const D={};`EL Livreur · الليفرور=EL Livreur|من البائع إلى باب الزبون=Du vendeur à la porte du client|الرئيسية=Accueil|الطرود=Colis|البائعون=Vendeurs|الموزعون=Livreurs|التقارير=Rapports|الأفراد=Particuliers|دخل الشركة من التوصيل=Revenu de livraison|دخل الشركة=Revenu société|بعد خصم حصة الموزعين (مع نصف رسوم الإرجاع)=Après la part des livreurs (avec la moitié des frais de retour)|اليوم=Aujourd’hui|آخر 7 أيام=7 derniers jours|هذا الأسبوع=Cette semaine|هذا الشهر=Ce mois|آخر 6 أشهر=6 derniers mois|آخر سنة=Dernière année|في الانتظار=En attente|في الطريق=En route|وصلت اليوم=Livrés aujourd’hui|دون موزع=Sans livreur|تتبّع طردك=Suivez votre colis|تتبّع=Suivre|بحث شامل: كود، هاتف، زبون، بضاعة، بائع=Recherche : code, téléphone, client, article, vendeur|بحث شامل=Recherche|لا توجد نتيجة=Aucun résultat|يلزم انتباه=À surveiller|لا شيء يستدعي الانتباه الآن=Rien à signaler|مسح QR لطرد=Scanner le QR d’un colis|المتأخرة=En retard|الأرشيف=Archives|استرجاع نسخة=Restaurer une copie|موزع=Livreur|بائع=Vendeur|البائع=Vendeur|الزبون=Client|اسم الزبون=Nom du client|هاتف الزبون=Téléphone du client|الطرد=Colis|طرد=Colis|طرد جديد=Nouveau colis|التوصيل=Livraison|توصيل=Livraison|ثمن التوصيل=Prix de livraison|ثمن الطرد=Prix du colis|الإدارة=Administration|الشركة=Société|بضاعة=Article|البضاعة=Article|موصَل=Livré|موصَلة=Livrés|تم التوصيل=Livré|وصلت=Arrivés|ملغاة=Annulés|قيد التنفيذ=En cours|تعذّر=Échec|تم التأجيل=Reporté|حفظ=Enregistrer|حذف=Supprimer|إلغاء=Annuler|إرسال=Envoyer|تأكيد=Confirmer|تعديل=Modifier|عدّل=Modifier|تغيير=Changer|إضافة=Ajouter|تحديث=Actualiser|رجوع=Retour|إغلاق=Fermer|دخول=Connexion|خروج=Déconnexion|المزيد=Plus|الهاتف=Téléphone|رقم الهاتف=Numéro de téléphone|رقم هاتفك=Votre téléphone|اسمك=Votre nom|العنوان=Adresse|المدينة=Ville|الولاية=Gouvernorat|المعتمدية=Délégation|اختر الولاية=Choisir le gouvernorat|الكود=Code|كود الاستلام=Code de réception|المبلغ=Montant|المجموع=Total|القيمة=Valeur|التاريخ=Date|الحالة=Statut|ملاحظة=Note|السبب=Motif|كاش=Espèces|أونلاين=En ligne|طريقة الخلاص=Mode de paiement|خلاص البائع=Paiement vendeur|فاتورة=Facture|كشف حساب=Relevé de compte|وصولات=Reçus|خصم=Déduction|مكافأة=Prime|حصة الشركة=Part société|حصة الموزع=Part livreur|أخرى=Autre|غير محدد=Non précisé|الإشعارات=Notifications|الرسائل=Messages`.split('|').forEach(p=>{const[a,f]=p.split('=');D[a]=f});
+const D={};`EL Livreur · الليفرور=EL Livreur|من البائع إلى باب الزبون=Du vendeur à la porte du client|الرئيسية=Accueil|الطرود=Colis|البائعون=Vendeurs|الموزعون=Livreurs|التقارير=Rapports|الأفراد=Particuliers|دخل الشركة من التوصيل=Revenu de livraison|دخل الشركة=Revenu société|بعد خصم حصة الموزعين (مع نصف رسوم الإرجاع)=Après la part des livreurs (avec la moitié des frais de retour)|اليوم=Aujourd’hui|آخر 7 أيام=7 derniers jours|هذا الأسبوع=Cette semaine|هذا الشهر=Ce mois|آخر 6 أشهر=6 derniers mois|آخر سنة=Dernière année|في الانتظار=En attente|في الطريق=En route|وصلت اليوم=Livrés aujourd’hui|دون موزع=Sans livreur|تتبّع طردك=Suivez votre colis|تتبّع=Suivre|بحث شامل: كود، هاتف، زبون، بضاعة، بائع=Recherche : code, téléphone, client, article, vendeur|بحث شامل=Recherche|لا توجد نتيجة=Aucun résultat|يلزم انتباه=À surveiller|لا شيء يستدعي الانتباه الآن=Rien à signaler|مسح QR لطرد=Scanner le QR d’un colis|المتأخرة=En retard|الأرشيف=Archives|استرجاع نسخة=Restaurer une copie|موزع=Livreur|بائع=Vendeur|البائع=Vendeur|الزبون=Client|اسم الزبون=Nom du client|هاتف الزبون=Téléphone du client|الطرد=Colis|طرد=Colis|طرد جديد=Nouveau colis|التوصيل=Livraison|توصيل=Livraison|ثمن التوصيل=Prix de livraison|ثمن الطرد=Prix du colis|الإدارة=Administration|الشركة=Société|بضاعة=Article|البضاعة=Article|موصَل=Livré|موصَلة=Livrés|تم التوصيل=Livré|وصلت=Arrivés|ملغاة=Annulés|قيد التنفيذ=En cours|تعذّر=Échec|تم التأجيل=Reporté|حفظ=Enregistrer|حذف=Supprimer|إلغاء=Annuler|إرسال=Envoyer|تأكيد=Confirmer|تعديل=Modifier|عدّل=Modifier|تغيير=Changer|إضافة=Ajouter|تحديث=Actualiser|رجوع=Retour|إغلاق=Fermer|دخول=Connexion|خروج=Déconnexion|المزيد=Plus|الهاتف=Téléphone|رقم الهاتف=Numéro de téléphone|رقم هاتفك=Votre téléphone|اسمك=Votre nom|العنوان=Adresse|المدينة=Ville|الولاية=Gouvernorat|المعتمدية=Délégation|اختر الولاية=Choisir le gouvernorat|الكود=Code|كود الاستلام=Code de réception|المبلغ=Montant|المجموع=Total|القيمة=Valeur|التاريخ=Date|الحالة=Statut|ملاحظة=Note|السبب=Motif|كاش=Espèces|أونلاين=En ligne|طريقة الخلاص=Mode de paiement|خلاص البائع=Paiement vendeur|فاتورة=Facture|كشف حساب=Relevé de compte|وصولات=Reçus|خصم=Déduction|مكافأة=Prime|حصة الشركة=Part société|حصة الموزع=Part livreur|أخرى=Autre|غير محدد=Non précisé|الإشعارات=Notifications|الرسائل=Messages|اتصال=Appeler|رسالة=Message|تم الاتصال وموافق=Appelé, d’accord|تعذّر الاتصال=Injoignable|رفض=Refus|رفض الاستلام=Colis refusé|تأجيل=Reporter|تم الاستلام=Colis récupéré|انطلقت=Je suis parti|تم التسليم=Remis|المستلم=Destinataire|حصتك=Votre part`.split('|').forEach(p=>{const[a,f]=p.split('=');D[a]=f});
 const tr=v=>{const m=v.match(/^([^\p{L}\p{N}]*)([\s\S]*?)([\s:…\.؟!]*)$/u);return m&&D[m[2]]?m[1]+D[m[2]]+m[3]:v};
 if(lang==='fr'){
   document.documentElement.lang='fr';document.documentElement.dir='ltr';
