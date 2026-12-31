@@ -1312,6 +1312,21 @@ async function gSend(btn){
   catch(e){gMsg.textContent='لم يتم الإرسال. حاول مرة أخرى.'}
   btn.disabled=false;
 }
+// «اتصل بنا»: عمّر الأرقام والرابط بين الظفرين. الزر الفارغ ما يظهرش.
+const CONTACT={phone:'',whatsapp:'',facebook:''};
+function contactBox(){
+  const a=(t,href)=>el('a',{className:'callbtn',textContent:t,href,target:href.startsWith('tel:')?'':'_blank',rel:'noopener'});
+  const l=[CONTACT.phone&&a('📞 اتصال','tel:'+CONTACT.phone),CONTACT.whatsapp&&a('💬 واتساب','https://wa.me/216'+CONTACT.whatsapp),CONTACT.facebook&&a('📘 فيسبوك',CONTACT.facebook)].filter(Boolean);
+  return l.length?el('div',{className:'panel'},el('h2',{textContent:'اتصل بنا · Contactez-nous'}),el('div',{className:'acts'},...l)):el('span');
+}
+const FAQ=[
+ ['شنوة المناطق اللي تخدموا فيها؟','نخدمو في تونس الكبرى: تونس، أريانة، بن عروس ومنوبة.','Quelles zones desservez-vous ?','Le Grand Tunis : Tunis, Ariana, Ben Arous et La Manouba.'],
+ ['قداش سوم التوصيل؟','السوم حسب المسافة، ويظهرلك قبل ما تأكد الطلب.','Quels sont vos tarifs ?','Le prix dépend de la distance et s’affiche avant la confirmation.'],
+ ['كيفاش نبعث ولا نستقبل طرد؟','اضغط «الأفراد»، اختار «نبعث طرد» ولا «نستقبل طرد»، عمر الخانات وأكد.','Comment envoyer ou recevoir un colis ?','Appuyez sur « الأفراد » (Particuliers), choisissez envoyer ou recevoir, remplissez puis confirmez.'],
+ ['عندي محل، كيفاش نخدم معاكم؟','تواصل معانا، نعملولك حساب باسم وكود.','J’ai une boutique, comment travailler avec vous ?','Contactez-nous : nous vous créons un compte avec un nom et un code.']];
+const faqBox=el('div',{className:'panel'},el('h2',{textContent:'❓ أسئلة شائعة · FAQ'}),...FAQ.map(([q,a,qf,af])=>el('details',{},el('summary',{textContent:q}),el('p',{textContent:a}),el('b',{textContent:qf,dir:'ltr',style:'display:block'}),el('p',{textContent:af,dir:'ltr'}))));
+const tipsBox=rc=>el('div',{className:'note'},el('b',{textContent:'📦 كيفاش تحضر الطرد'}),
+  ...[rc?'قول للمرسل يغلّف الطرد مليح.':'غلّف الطرد مليح باش ما يتكسرش.',rc?'قول للمرسل يكتب اسمك ورقمك على الطرد.':'اكتب اسم المستلم ورقمو على الطرد.','ثبّت في الولاية والمعتمدية والعنوان قبل التأكيد.'].map(t=>el('div',{textContent:'• '+t})));
 const gForm=el('div',{className:'form'}),gH=t=>el('h3',{textContent:t}),
   gCheck=el('label',{className:'prow'},'لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)',gOk),
   gBtn=el('button',{className:'main',textContent:'تأكيد الطلب',onclick:e=>gSend(e.currentTarget)});
@@ -1319,7 +1334,7 @@ function setRole(r){
   if(r!==gRole){[gFrom.addr,gTo.addr,gName,gRPhone,gPhone,gSName].forEach(e=>e.value='');gFrom.gps='';gFromHide(false);gMap.hidden=true;gpsBtn.textContent='📌 استعمل موقعي الحالي';gMsg.textContent='';gAdvOn.checked=false;gAdv.value='';gAdv.hidden=true;gFee()}
   gRole=r;const rc=r==='recv';
   gName.placeholder=rc?'اسمك':'اسم المستلم';gRPhone.placeholder=rc?'رقم هاتفك':'هاتف المستلم';gPhone.placeholder=rc?'هاتف المرسل':'رقم هاتفك';
-  gForm.replaceChildren(el('h2',{textContent:rc?'📥 استقبل طرداً':'📦 أرسل طرداً'}),
+  gForm.replaceChildren(el('h2',{textContent:rc?'📥 استقبل طرداً':'📦 أرسل طرداً'}),tipsBox(rc),
     ...(rc?[gH('👤 معطياتك (المستلم)'),gName,gRPhone,gH('👤 المرسل'),gSName,gPhone,...gFrom.nodes,...gTo.nodes,gType,gDesc,gAdvRow,gAdv]
           :[gH('👤 معطياتك (المرسل)'),gPhone,...gFrom.nodes,gpsBtn,gMap,...gTo.nodes,gType,gDesc,gName,gRPhone,gAdvRow,gAdv]),
     gPay,gPrice,gCheck,gBtn,gMsg);
@@ -1367,7 +1382,7 @@ function guestPage(){
   const go=(v,t,c)=>el('button',{className:c,textContent:t,style:'width:100%;margin:8px 0',onclick:()=>{gView=v;render();scrollTo(0,0)}});
   const brand=el('div',{className:'lbrand'},el('div',{className:'lt',textContent:'🚚'}),el('h1',{textContent:'EL Livreur · الليفرور'}));
   if(gView==='start'){const card=(v,ico,t)=>el('button',{style:'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:170px;padding:16px 8px;border-radius:22px;border:2px solid var(--brand);background:var(--card);color:var(--ink);font-size:1rem;font-weight:800',onclick:()=>enterSpace(v)},el('span',{style:'font-size:2.4rem',textContent:ico}),el('span',{textContent:t}));
-    return [brand,el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:12px'},card('login','🏢','الشركات والموزعين'),card('home','👤','الأفراد')),termsRow()]}
+    return [brand,el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:12px'},card('login','🏢','الشركات والموزعين'),card('home','👤','الأفراد')),termsRow(),contactBox(),faqBox]}
   if(gView==='terms')return [go('start','→ رجوع','linkbtn'),el('h2',{textContent:'شروط الاستخدام وسياسة الخصوصية'}),...TERMS.flatMap(([h,t])=>[el('h3',{textContent:h}),el('p',{textContent:t})]),go('start','→ رجوع','linkbtn')]
   if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
   if(gView==='login')return [go('start','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
