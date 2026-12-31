@@ -389,6 +389,8 @@ header .bell.bell:not(.menub){display:none}.bell.menub{left:12px;font-size:1.1re
 .drawer nav{position:absolute;top:0;bottom:0;left:0;width:min(80%,300px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(16px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink)}
 .di{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;flex:none;margin-bottom:6px}
 .seg{display:flex;gap:4px}.seg button{flex:1;padding:4px}.seg button[aria-pressed=true]{border:2px solid #fb8c00}
+.linkbtn.backbtn{display:inline-flex;align-items:center;gap:8px;width:max-content;align-self:flex-start;justify-self:start;min-height:40px;margin:4px 0;padding:6px 18px;font-size:.9rem;font-weight:800;border-radius:22px;background:linear-gradient(135deg,#ffb23f,#fb8c00)!important;color:#14213d;box-shadow:0 6px 16px rgba(251,133,0,.32)!important}
+.linkbtn.backbtn::before{content:"→";font-size:1.1rem;line-height:1}html[dir=ltr] .linkbtn.backbtn::before{content:"←"}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
@@ -1397,11 +1399,11 @@ function guestPage(){
   const brand=el('div',{className:'lbrand'},el('div',{className:'lt',textContent:'🚚'}),el('h1',{textContent:'EL Livreur · الليفرور'}));
   if(gView==='start'){const card=(v,ico,t)=>el('button',{style:'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:170px;padding:16px 8px;border-radius:22px;border:2px solid var(--brand);background:var(--card);color:var(--ink);font-size:1rem;font-weight:800',onclick:()=>enterSpace(v)},el('span',{style:'font-size:2.4rem',textContent:ico}),el('span',{textContent:t}));
     return [brand,el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:12px'},card('login','🏢','الشركات والموزعين'),card('home','👤','الأفراد')),termsRow(),contactBox(),faqBox]}
-  if(gView==='terms')return [go('start','→ رجوع','linkbtn'),el('h2',{textContent:'شروط الاستخدام وسياسة الخصوصية'}),...TERMS.flatMap(([h,t])=>[el('h3',{textContent:h}),el('p',{textContent:t})]),go('start','→ رجوع','linkbtn')]
-  if(gView==='send')return [go('home','→ رجوع','linkbtn'),gForm];
-  if(gView==='login')return [go('start','→ رجوع','linkbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
+  if(gView==='terms')return [go('start','رجوع','linkbtn backbtn'),el('h2',{textContent:'شروط الاستخدام وسياسة الخصوصية'}),...TERMS.flatMap(([h,t])=>[el('h3',{textContent:h}),el('p',{textContent:t})]),go('start','رجوع','linkbtn backbtn')]
+  if(gView==='send')return [go('home','رجوع','linkbtn backbtn'),gForm];
+  if(gView==='login')return [go('start','رجوع','linkbtn backbtn'),login,el('button',{className:'linkbtn',textContent:'نسيت كلمة المرور؟',onclick:forgotModal})];
   
-  return [el('div',{style:'display:flex;align-items:center;justify-content:space-between;margin:-6px 0 -4px'},go('start','→ رجوع','linkbtn'),el('b',{textContent:'🚚 EL Livreur · الليفرور',style:'font-size:.95rem;white-space:nowrap;margin:0'})),...[['send','📦','نبعث طرد','عندي طرد ونحب نبعثو','#fb8c00,#e65100'],['recv','📥','نستقبل طرد','طرد جايني من عند حد آخر','#3f5fa0,#14213d']].map(([r,ico,t,sub,col])=>el('button',{style:'display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;margin:10px 0;padding:22px 16px;border:0;border-radius:22px;color:#fff;background:linear-gradient(135deg,'+col+');box-shadow:0 8px 20px #0003',onclick:()=>{setRole(r);gView='send';render();scrollTo(0,0)}},
+  return [el('div',{style:'display:flex;align-items:center;justify-content:space-between;margin:-6px 0 -4px'},go('start','رجوع','linkbtn backbtn'),el('b',{textContent:'🚚 EL Livreur · الليفرور',style:'font-size:.95rem;white-space:nowrap;margin:0'})),...[['send','📦','نبعث طرد','عندي طرد ونحب نبعثو','#fb8c00,#e65100'],['recv','📥','نستقبل طرد','طرد جايني من عند حد آخر','#3f5fa0,#14213d']].map(([r,ico,t,sub,col])=>el('button',{style:'display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;margin:10px 0;padding:22px 16px;border:0;border-radius:22px;color:#fff;background:linear-gradient(135deg,'+col+');box-shadow:0 8px 20px #0003',onclick:()=>{setRole(r);gView='send';render();scrollTo(0,0)}},
     el('span',{textContent:ico,style:'font-size:44px;line-height:1.2'}),el('span',{textContent:t,style:'font-size:30px;font-weight:900'}),el('span',{textContent:sub,style:'font-size:17px;font-weight:600'}))),findBox];
 }
 const guestBox=el('div');
