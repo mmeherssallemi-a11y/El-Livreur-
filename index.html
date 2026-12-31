@@ -290,7 +290,7 @@ body{min-height:calc(100dvh + 2px)}
 .composer textarea{flex:1;min-height:46px;max-height:96px;border-radius:22px;padding:12px 18px;resize:none;line-height:1.4}
 .sendbtn{width:46px;height:46px;min-height:0;padding:0;border-radius:50%;border:0;background:linear-gradient(135deg,#fb8c00,#fb8c00);color:#14213d;font-size:1.25rem;transform:scaleX(-1);box-shadow:0 6px 16px rgba(251,133,0,.35)}
 .logout{background:none;border:0;color:var(--mute);font-size:.8rem;min-height:26px;align-self:center}
-.bell.logb{width:auto;padding:0 12px;display:flex;gap:6px;border-radius:22px;font-size:.8rem;font-weight:700;background:rgba(239,71,111,.3);border:1px solid rgba(255,130,155,.65);color:#fff;white-space:nowrap;left:96px}.bell.logb .ei{width:18px;height:18px}
+.bell.logb{width:32px;padding:0;display:flex;justify-content:center;gap:6px;border-radius:22px;font-size:.8rem;font-weight:700;background:rgba(239,71,111,.3);border:1px solid rgba(255,130,155,.65);color:#fff;white-space:nowrap;left:138px}.bell.logb .ei{width:18px;height:18px}
 .filters{display:grid;gap:10px;margin:8px 0}.fsec>small{display:block;color:var(--mute);font-size:.8rem;margin:0 3px 4px;font-weight:700}
 .fgrid{display:grid;gap:6px}
 .ftile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;min-height:0;min-width:0;border-radius:16px;border:1px solid var(--line);border-top:3px solid var(--c);background:linear-gradient(160deg,color-mix(in srgb,var(--card) 90%,var(--c)),var(--card));color:var(--ink)}
@@ -349,7 +349,7 @@ dialog.ask p{font-size:1.1rem;font-weight:700;margin:14px 0 18px;white-space:pre
 .sub button .li{width:20px;height:20px}
 .hfull{width:100%}.htop{align-items:center}.htop .persel{margin:0;flex:none}
 .form.trk{grid-template-columns:1fr auto}.trk>*{grid-column:1/-1;min-width:0}.trk>input{grid-column:1}.trk>button{grid-column:2}.trk h2,.trk p{margin:0}
-.gsearch{width:85%;margin-inline:auto;padding:8px}.gsearch input{width:100%}
+.gsearch{padding:8px}.bell.srchb{left:96px}.gsearch input{width:100%}
 .sub.finbar{position:sticky;top:calc(var(--hh,64px) + var(--st,52px) + 10px);z-index:7;width:100%;margin-inline:auto}
 .sub.finbar button{flex:1 1 0;min-width:0;padding-inline:2px;font-size:.74rem;line-height:1.3}
 .backtip{position:fixed;inset:auto 0 90px;margin:auto;width:max-content;max-width:90%;background:#222;color:#fff;padding:8px 16px;border-radius:20px;z-index:99;pointer-events:none}
@@ -980,7 +980,7 @@ function openModal(title,nodes,make){
 addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 const TILES=[['wait','⏳','في الانتظار',a=>a.filter(p=>p.status===3)],['way','🚚','في الطريق',a=>a.filter(p=>p.status===0)],['done','✅','وصلت اليوم',a=>a.filter(p=>p.status===1&&today(p.doneAt))],
   ['free','🛵','دون موزع',a=>a.filter(p=>p.status===3&&!p.driver)],['share','🏢','حصة الشركة من التوصيل',a=>a.filter(p=>p.status===1)],['cash','💵','كاش قيد التنفيذ',a=>a.filter(p=>p.driver&&(p.status===0||p.status===3))],['dues','💰','مستحقات البائعين',a=>a.filter(p=>p.status===1&&!p.paid)]];
-function renderHome(){renderHome0();try{const g=homeBox.querySelector('.tiles');if(g)[...g.children].slice(4).forEach(x=>x.remove());const f=homeBox.firstChild;if(f){f.after(attentionPanel());f.after(searchBox);f.after(...[g,trackBox].filter(Boolean))}}catch(e){}}
+function renderHome(){renderHome0();try{const g=homeBox.querySelector('.tiles');if(g)[...g.children].slice(4).forEach(x=>x.remove());const f=homeBox.firstChild;if(f){f.after(...[g,trackBox].filter(Boolean));f.after(attentionPanel())}}catch(e){}}
 function renderHome0(){
   const total=(l,f)=>money(l.reduce((t,p)=>t+(+p[f]||0),0));
   homeBox.replaceChildren(
@@ -1474,8 +1474,9 @@ setInterval(checkIdle,30e3);
 addEventListener('visibilitychange',checkIdle);
 if(expired)store.set('liv:active',null);
 const chatTop=el('button',{id:'chatTop',className:'bell chatb',ariaLabel:'الرسائل',textContent:'💬',hidden:true,onclick:()=>{if(admin)page='me';else if(session&&session.role==='driver')dTab='chat';else sPage='chat';render();scrollTo(0,0)}});
-const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'تسجيل الخروج',textContent:'🚪 خروج',hidden:true,onclick:async()=>{if(!await ask('تسجيل الخروج؟','خروج'))return;gView='start';if(admin){openChat(null);signOut(auth)}else{leave();render()}}});
-document.querySelector('header').append(bellBtn,chatTop,logoutTop);document.body.append(sheet,el('div',{className:'sheetback'}));
+const logoutTop=el('button',{id:'logoutTop',className:'bell logb',ariaLabel:'تسجيل الخروج',textContent:'🚪',hidden:true,onclick:async()=>{if(!await ask('تسجيل الخروج؟','خروج'))return;gView='start';if(admin){openChat(null);signOut(auth)}else{leave();render()}}});
+const searchTop=el('button',{id:'searchTop',className:'bell srchb',ariaLabel:'بحث',textContent:'🔎',hidden:true,onclick:()=>{openModal('🔎 بحث شامل',[searchBox],()=>({sig:JSON.stringify(parcels),get n(){gSearch();return[searchBox]}}));gSearch();gInp.focus()}});
+document.querySelector('header').append(bellBtn,chatTop,searchTop,logoutTop);document.body.append(sheet,el('div',{className:'sheetback'}));
 const msgs={},msgSubs={},keys={};
 function watchChat(k){
   if(!msgSubs[k])msgSubs[k]=db.collection('chat/'+k+'/msgs').onSnapshot(q=>{msgs[k]=q.docs.filter(x=>x.id!=='seen').map(x=>x.data());badges()},()=>{});
@@ -1575,7 +1576,7 @@ function badges(){
     const o=[...aSel.options].find(o=>o.value===id);if(o)o.textContent=nm+(n?' 🔴 '+n:'')}
   else if(session)total=unread(session.key);
   const b=document.getElementById(admin?'tab-me':'tab-chat');if(b)b.dataset.n=total||'';
-  chatTop.hidden=!(admin||session);logoutTop.hidden=!(admin||session);chatTop.dataset.n=total||'';
+  chatTop.hidden=!(admin||session);searchTop.hidden=!admin;logoutTop.hidden=!(admin||session);chatTop.dataset.n=total||'';
   if(admin)renderContacts();
 }
 async function watchSellers(){
