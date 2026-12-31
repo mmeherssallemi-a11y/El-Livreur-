@@ -1313,7 +1313,7 @@ async function gSend(btn){
   btn.disabled=false;
 }
 // «اتصل بنا»: عمّر الأرقام والرابط بين الظفرين. الزر الفارغ ما يظهرش.
-const CONTACT={phone:'',whatsapp:'',facebook:''};
+const CONTACT={phone:'54808818',whatsapp:'54808818',facebook:'https://www.facebook.com/share/1G7C1Lsfnk/'};
 function contactBox(){
   const a=(t,href)=>el('a',{className:'callbtn',textContent:t,href,target:href.startsWith('tel:')?'':'_blank',rel:'noopener'});
   const l=[CONTACT.phone&&a('📞 اتصال','tel:'+CONTACT.phone),CONTACT.whatsapp&&a('💬 واتساب','https://wa.me/216'+CONTACT.whatsapp),CONTACT.facebook&&a('📘 فيسبوك',CONTACT.facebook)].filter(Boolean);
