@@ -3178,7 +3178,8 @@ function summary(list, hide4) {
     ),
   );
 }
-const stName = (p, i) => (p.guest && (i === 1 || i === 4) ? 'وصلت' : ST[i]);
+const isDriver = () => !admin && session?.role === 'driver';
+const stName = (p, i) => ((p.guest || isDriver()) && (i === 1 || i === 4) ? 'وصلت' : ST[i]);
 const extra = (p) => (p.status === 2 && p.reason ? '، السبب: ' + p.reason : '');
 function route(p) {
   const k = kind(p),
@@ -3191,10 +3192,10 @@ function route(p) {
     el('i'),
     stop('📦', 0),
     stop(bad ? (k === 5 ? '↩️' : '✖️') : '🚚', 50),
-    stop(k === 4 ? '💰' : '🏠', 100),
+    stop(k === 4 && !isDriver() ? '💰' : '🏠', 100),
   );
   r.style.setProperty('--at', at + '%');
-  r.setAttribute('aria-label', ST[k]);
+  r.setAttribute('aria-label', stName(p, k));
   return r;
 }
 function card0(p, edit) {
@@ -8282,7 +8283,7 @@ const editRfee = (p) =>
 const lab = (p) => {
   if (preCancel(p)) return 'ملغى قبل الاستلام من البائع';
   const k = kind(p);
-  if (p.guest && (k === 1 || k === 4)) return 'وصلت';
+  if ((p.guest || isDriver()) && (k === 1 || k === 4)) return 'وصلت';
   return k !== 1
     ? ST[k]
     : atAdmin(p)
@@ -12794,8 +12795,41 @@ onAuthStateChanged(auth, (u) => {
   const VAPID = 'BN2A2hvqV-ZF-HYsJPYavdhJo8pR88ZP44g67Ndyln3XiXE-iAr4n8Gyb3XyExagCmDzagFthllVwI8D6I8d3Ww';
   let done = null, busy = false, lib = null;
   const ref = (v) => doc(fs, 'push/' + v.key + '/tokens/' + v.token);
-  const btn = el('button', { textContent: '🔔 فعّل إشعارات التليفون' });
-  btn.style.cssText = 'position:fixed;bottom:84px;left:12px;z-index:50;width:auto;padding:10px 14px;border-radius:24px;display:none';
+  /* نافذة طلب تفعيل الإشعارات، مرة في كل فتحة للتطبيق */
+  let asked = false;
+  function ask() {
+    if (asked || document.querySelector('dialog[open]')) return;
+    asked = true;
+    const d = el('dialog', { className: 'ask' }),
+      end = () => {
+        d.close();
+        d.remove();
+      };
+    d.append(
+      el('h2', { textContent: '🔔 فعّل الإشعارات', style: 'margin:0 0 8px' }),
+      el('p', { textContent: 'باش يوصلك الإشعار على تليفونك حتى والتطبيق مسكّر.' }),
+      el(
+        'div',
+        { className: 'askb' },
+        el('button', { textContent: 'لاحقًا', onclick: end }),
+        el('button', {
+          className: 'main',
+          textContent: 'أوكي',
+          onclick: async () => {
+            end();
+            await Notification.requestPermission();
+            sync();
+          },
+        }),
+      ),
+    );
+    d.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      end();
+    });
+    document.body.append(d);
+    d.showModal();
+  }
   const load = async () => {
     if (!lib) {
       const m = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-messaging.js');
@@ -12806,7 +12840,7 @@ onAuthStateChanged(auth, (u) => {
   async function sync() {
     if (busy || booting) return;
     const key = admin ? 'admin' : session ? session.key : null;
-    btn.style.display = key && Notification.permission === 'default' ? '' : 'none';
+    if (key && Notification.permission === 'default') ask();
     busy = true;
     try {
       const old = store.get('liv:push');
@@ -12832,11 +12866,6 @@ onAuthStateChanged(auth, (u) => {
     }
     busy = false;
   }
-  btn.onclick = async () => {
-    await Notification.requestPermission();
-    sync();
-  };
-  document.body.append(btn);
   setInterval(sync, 3000);
 })();
 </script>
