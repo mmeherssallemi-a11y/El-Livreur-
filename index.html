@@ -2893,6 +2893,17 @@ html[dir="ltr"] .linkbtn.backbtn::before {
 .rv button {
   min-height: 46px;
 }
+/* ===== الوضع النهاري: ألوان أوضح ===== */
+:root[data-theme="light"] { --bg: #f3f5f9; --card: #fff; --ink: #14213d; --mute: #4a5470; --line: #e1e5ee; }
+:root[data-theme="light"] body { background: #f3f5f9 !important; color: var(--ink); }
+:root[data-theme="light"] body::before, :root[data-theme="light"] body::after { display: none !important; }
+:root[data-theme="light"] header { background: #14213d !important; margin-top: 0; box-shadow: 0 4px 12px #14213d26 !important; }
+:root[data-theme="light"] .hero { box-shadow: 0 6px 16px #14213d26 !important; }
+:root[data-theme="light"] .tile, :root[data-theme="light"] .kpi, :root[data-theme="light"] .stats button:not([aria-pressed="true"]) { background: #fff !important; border: 1px solid #e1e5ee !important; box-shadow: 0 2px 8px #14213d12 !important; opacity: 1; }
+:root[data-theme="light"] .tile b, :root[data-theme="light"] .kpi b { color: #14213d; }
+:root[data-theme="light"] .tile span, :root[data-theme="light"] .tile small, :root[data-theme="light"] .kpi span { color: #4a5470 !important; opacity: 1; }
+:root[data-theme="light"] .tile .ei, :root[data-theme="light"] .kpi .ei { color: #e07b00; }
+:root[data-theme="light"] .tabs { background: #fff !important; border-top: 1px solid #e1e5ee; }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
