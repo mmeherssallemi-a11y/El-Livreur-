@@ -6420,7 +6420,6 @@ function watch(name, key) {
         ledger: s.docs.find((x) => x.id === 'ledger')?.data(),
       };
       lMsg.textContent = '';
-      navLoadOnce(session.role === 'driver' ? 'd' : 's');
       booting = false;
       watchOv(session.items);
       watchChat(key);
@@ -8052,7 +8051,6 @@ function render() {
     );
     return;
   }
-  navSave();
   chatLeft =
     chatLeft ||
     !(admin
@@ -11410,7 +11408,30 @@ setTimeout(() => {
     render();
   }
 }, 7000);
-const navDone = {};
+function goHome() {
+  if (!admin && !session) return;
+  closeModal();
+  sheet.hidden = true;
+  if (admin) page = 'home';
+  else if (session.role === 'driver') dTab = 'home';
+  else sPage = 'home';
+  render();
+  scrollTo(0, 0);
+}
+// الرجوع للرئيسية كي ترجع للتطبيق (ماعدا بعد اختيار ملف)
+let pickingFile = false;
+document.addEventListener(
+  'click',
+  (e) => {
+    if (e.target.matches?.('input[type=file]')) pickingFile = true;
+  },
+  true,
+);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (pickingFile) pickingFile = false;
+  else goHome();
+});
 document.addEventListener(
   'click',
   (e) => {
@@ -11443,49 +11464,6 @@ addEventListener('popstate', (e) => {
   document.body.append(t);
   setTimeout(() => t.remove(), 2000);
 });
-function navSave() {
-  const role = admin ? 'a' : session ? (session.role === 'driver' ? 'd' : 's') : null;
-  if (!role) return;
-  try {
-    localStorage.setItem(
-      'liv:nav:' + role,
-      JSON.stringify({
-        page,
-        trackSub,
-        statSub,
-        sellerSub,
-        driverSub,
-        sPage,
-        sSub,
-        dTab,
-        dDone,
-        arcKind,
-      }),
-    );
-  } catch (e) {}
-}
-function navLoadOnce(role) {
-  if (navDone[role]) return;
-  navDone[role] = 1;
-  try {
-    const n = JSON.parse(localStorage.getItem('liv:nav:' + role) || 'null');
-    if (!n) return;
-    if (role === 'a') {
-      if (n.page && (n.page === 'me' || PAGES[n.page])) page = n.page;
-      if (['list', 'done', 'add'].includes(n.trackSub)) trackSub = n.trackSub;
-      if (['stats', 'reports', 'closing', 'more', 'log'].includes(n.statSub)) statSub = n.statSub;
-      if (['list', 'add', 'prices'].includes(n.sellerSub)) sellerSub = n.sellerSub;
-      if (['list', 'add'].includes(n.driverSub)) driverSub = n.driverSub;
-    } else if (role === 's') {
-      if (['home', 'orders', 'stats', 'chat', 'me'].includes(n.sPage)) sPage = n.sPage;
-      if (['list', 'done', 'add'].includes(n.sSub)) sSub = n.sSub;
-    } else {
-      if (['home', 'todo', 'done', 'money', 'chat', 'me'].includes(n.dTab)) dTab = n.dTab;
-      if (['ok', 'bad'].includes(n.dDone)) dDone = n.dDone;
-    }
-    if ([4, 10, 2, 5].includes(n.arcKind)) arcKind = n.arcKind;
-  } catch (e) {}
-}
 const retShare = (p) => (p.returned ? (+p.rfee || 0) / 2 : 0);
 const retDueList = (sid) =>
   parcels.filter((p) => p.seller === sid && p.returned && +p.rfee > 0 && !p.rfeeSettled);
@@ -12489,7 +12467,6 @@ onAuthStateChanged(auth, (u) => {
   }
   admin = owner = !!u && u.uid === ADMIN_UID;
   if (admin) {
-    navLoadOnce('a');
     booting = false;
   } else if (!(saved && saved.key)) booting = false;
   if (admin) {
