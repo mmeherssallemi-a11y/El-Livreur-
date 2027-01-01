@@ -12775,6 +12775,58 @@ onAuthStateChanged(auth, (u) => {
   document.querySelector('header').append(menu);
   document.body.append(drawer);
 })();
+
+/* ===== إشعارات التليفون ===== */
+(() => {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+  const VAPID = 'BN2A2hvqV-ZF-HYsJPYavdhJo8pR88ZP44g67Ndyln3XiXE-iAr4n8Gyb3XyExagCmDzagFthllVwI8D6I8d3Ww';
+  let done = null, busy = false, lib = null;
+  const ref = (v) => doc(fs, 'push/' + v.key + '/tokens/' + v.token);
+  const btn = el('button', { textContent: '🔔 فعّل إشعارات التليفون' });
+  btn.style.cssText = 'position:fixed;bottom:84px;left:12px;z-index:50;width:auto;padding:10px 14px;border-radius:24px;display:none';
+  const load = async () => {
+    if (!lib) {
+      const m = await import('https://www.gstatic.com/firebasejs/12.0.0/firebase-messaging.js');
+      if (await m.isSupported()) lib = { ...m, messaging: m.getMessaging(fb) };
+    }
+    return lib;
+  };
+  async function sync() {
+    if (busy || booting) return;
+    const key = admin ? 'admin' : session ? session.key : null;
+    btn.style.display = key && Notification.permission === 'default' ? '' : 'none';
+    busy = true;
+    try {
+      const old = store.get('liv:push');
+      if (old && old.key !== key) {
+        deleteDoc(ref(old)).catch(() => {});
+        if ((await load()) && !key) await lib.deleteToken(lib.messaging);
+        store.set('liv:push', null);
+        done = null;
+      }
+      if (key && done !== key && Notification.permission === 'granted' && (await load())) {
+        const token = await lib.getToken(lib.messaging, {
+          vapidKey: VAPID,
+          serviceWorkerRegistration: await navigator.serviceWorker.ready,
+        });
+        if (token) {
+          await setDoc(ref({ key, token }), { at: Date.now() });
+          store.set('liv:push', { key, token });
+          done = key;
+        }
+      }
+    } catch (e) {
+      console.warn('push', e);
+    }
+    busy = false;
+  }
+  btn.onclick = async () => {
+    await Notification.requestPermission();
+    sync();
+  };
+  document.body.append(btn);
+  setInterval(sync, 3000);
+})();
 </script>
 </body>
 </html>
