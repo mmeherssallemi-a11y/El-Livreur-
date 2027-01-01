@@ -6883,7 +6883,9 @@ function notify(who, items, sig, msg, first, to) {
       b = was[p.id];
     return b === undefined || (typeof a === 'number' ? typeof b === 'number' && a > b : a !== b);
   };
-  const fresh = prev.seen
+  /* أول مرة على هذا الجهاز: القديم يتسجل بلا تنبيه (15 ثانية) */
+  const t0 = store.get(k) ? prev.t0 || 0 : Date.now();
+  const fresh = prev.seen && Date.now() - t0 > 15000
     ? items
         .filter(chg)
         .map((p) => ({
@@ -6898,7 +6900,7 @@ function notify(who, items, sig, msg, first, to) {
     const a = sig(p);
     seen[p.id] = typeof a === 'number' ? Math.max(a, was[p.id] || 0) : a;
   }
-  store.set(k, { seen, list: [...fresh, ...prev.list].slice(0, 40) });
+  store.set(k, { t0, seen, list: [...fresh, ...prev.list].slice(0, 40) });
   if (fresh.length) {
     try {
       navigator.vibrate?.(200);
@@ -8620,6 +8622,7 @@ function unread(k) {
   const mine = admin ? 'a' : 's',
     other = (msgs[k] || []).filter((m) => m.from !== mine),
     rk = 'liv:read:' + mine + ':' + k;
+  if (msgs[k] && store.get(rk) === null) store.set(rk, Math.max(0, ...other.map((m) => m.at)));
   if (
     !document.hidden &&
     chatKey === k &&
