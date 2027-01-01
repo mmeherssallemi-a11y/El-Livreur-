@@ -2938,14 +2938,23 @@ const auth = getAuth(fb),
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   }),
   ADMIN_UID = 'DWyHCC0qPQWFr9hV06G1nJBS6d53';
+/* تنبيه برنامج الإشعارات بعد كل تغيير */
+let pingT;
+const ping = (p) => (v) => {
+  if (/^(parcels\/|guestReqs\/|views\/[^/]+\/reqs\/)/.test(p)) {
+    clearTimeout(pingT);
+    pingT = setTimeout(() => fetch('https://script.google.com/macros/s/AKfycbytYXN7UwgYs1FoOe4wYC3GQEHMPPiP3oD9GQZ79K1_Rz7L1ZPnVxTxDQcVr2Nk86fI/exec', { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(() => {}), 2000);
+  }
+  return v;
+};
 const shim = {
   doc: (p) => {
     const r = doc(fs, p),
       cl = (d) => JSON.parse(JSON.stringify(d));
     return {
-      set: (d) => setDoc(r, cl(d)),
-      update: (d) => updateDoc(r, cl(d)),
-      delete: () => deleteDoc(r),
+      set: (d) => setDoc(r, cl(d)).then(ping(p)),
+      update: (d) => updateDoc(r, cl(d)).then(ping(p)),
+      delete: () => deleteDoc(r).then(ping(p)),
       onSnapshot: (f, e) => onSnapshot(r, f, e),
     };
   },
