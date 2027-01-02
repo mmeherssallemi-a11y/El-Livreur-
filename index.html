@@ -8066,7 +8066,7 @@ function guestPage() {
             gView = 'send';
             render();
             scrollTo(0, 0);
-            showTips(r === 'recv');
+            if (r !== 'recv') showTips(false);
           },
         },
         el('span', { textContent: ico, style: 'font-size:44px;line-height:1.2' }),
