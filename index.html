@@ -7457,6 +7457,20 @@ const gpsBtn = el('button', {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     ),
 });
+/* موقع المرسل إليه (وقت «استقبل طرد») */
+const gpsTo = el('button', {
+  type: 'button',
+  textContent: '📌 استعمل موقعي الحالي',
+  onclick: () =>
+    navigator.geolocation?.getCurrentPosition(
+      (p) => {
+        gTo.gps = p.coords.latitude + ',' + p.coords.longitude;
+        gpsTo.textContent = '✅ تم تحديد موقعك';
+      },
+      () => (gpsTo.textContent = 'تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    ),
+});
 function guestFee(from, to) {
   const d = to.delegation,
     g = (from.gps || '').split(',').map(Number),
@@ -7591,6 +7605,7 @@ async function gSend(btn) {
     locMsg.textContent = '';
     clearInterval(locTimer);
     gForm.restart?.();
+    gpsTo.textContent = '📌 استعمل موقعي الحالي';
     gFromHide(false);
     gMap.hidden = true;
     gpsBtn.textContent = '📌 استعمل موقعي الحالي';
@@ -7712,6 +7727,7 @@ function setRole(r) {
     locMsg.textContent = '';
     clearInterval(locTimer);
     gForm.restart?.();
+    gpsTo.textContent = '📌 استعمل موقعي الحالي';
     gFromHide(false);
     gMap.hidden = true;
     gpsBtn.textContent = '📌 استعمل موقعي الحالي';
@@ -7738,7 +7754,7 @@ function setRole(r) {
         parcel = box('📦 الطرد', gType, gDesc, gAdvRow, gAdv);
       const steps = rc
         ? [
-            [to(gName, gRPhone, ...gTo.nodes), [gName, gRPhone, gTo.dlg, gTo.addr]],
+            [to(gName, gRPhone, ...gTo.nodes, gpsTo), [gName, gRPhone, gTo.dlg, gTo.addr]],
             [from(gSName, gPhone, ...gFrom.nodes, locBtn, locMsg), [gSName, gPhone, gFrom.dlg, gFrom.addr]],
           ]
         : [
