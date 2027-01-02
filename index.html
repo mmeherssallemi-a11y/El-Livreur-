@@ -7707,6 +7707,26 @@ const tipsBox = (rc) =>
       'ثبّت في الولاية والمعتمدية والعنوان قبل التأكيد.',
     ].map((t) => el('div', { textContent: '• ' + t })),
   );
+/* نافذة النصائح وقت الدخول لـ«أرسل طرد» أو «استقبل طرد» */
+function showTips(rc) {
+  const d = el('dialog', { className: 'ask' }),
+    end = () => {
+      d.close();
+      d.remove();
+    };
+  d.append(
+    el('h2', { textContent: rc ? '📥 استقبل طرداً' : '📦 أرسل طرداً', style: 'margin:0 0 12px' }),
+    tipsBox(rc),
+    el('div', { className: 'askb', style: 'margin-top:16px' },
+      el('button', { type: 'button', className: 'main', textContent: 'فهمت', onclick: end })),
+  );
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    end();
+  });
+  document.body.append(d);
+  d.showModal();
+}
 const gForm = el('div', { className: 'form' }),
   gH = (t) => el('h3', { textContent: t }),
   gCheck = el(
@@ -7743,8 +7763,6 @@ function setRole(r) {
   gRPhone.placeholder = rc ? 'رقم هاتفك' : 'هاتف المستلم';
   gPhone.placeholder = rc ? 'هاتف المرسل' : 'رقم هاتفك';
   gForm.replaceChildren(
-    el('h2', { textContent: rc ? '📥 استقبل طرداً' : '📦 أرسل طرداً' }),
-    tipsBox(rc),
     ...(() => {
       const box = (title, ...kids) =>
         el('div', { className: 'panel', style: 'display:grid;gap:10px;margin:0 0 12px' },
@@ -7763,7 +7781,7 @@ function setRole(r) {
           ];
       steps.push([el('div', {}, parcel, gPay, gPrice, gCheck, gBtn, gMsg), []]);
       let i = 0;
-      const err = el('p', { className: 's2' }),
+      const err = el('p', { className: 's2', style: 'margin:0 0 4px;text-align:center' }),
         count = el('small', { style: 'display:block;text-align:center;margin-bottom:8px' }),
         prev = el('button', { type: 'button', textContent: 'السابق', style: 'flex:1;min-height:48px', onclick: () => show(i - 1) }),
         next = el('button', {
@@ -7794,7 +7812,10 @@ function setRole(r) {
       };
       show(0);
       gForm.restart = () => show(0);
-      return [count, ...steps.map(([node]) => node), err, el('div', { style: 'display:flex;gap:10px' }, prev, next)];
+      /* «السابق» و«التالي» ثابتين لوطا في الشاشة */
+      return [count, ...steps.map(([node]) => node), el('div', { style: 'height:90px' }),
+        el('div', { style: 'position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom, 0px))' },
+          err, el('div', { style: 'display:flex;gap:10px;max-width:608px;margin:auto' }, prev, next))];
     })(),
   );
 }
@@ -8045,6 +8066,7 @@ function guestPage() {
             gView = 'send';
             render();
             scrollTo(0, 0);
+            showTips(r === 'recv');
           },
         },
         el('span', { textContent: ico, style: 'font-size:44px;line-height:1.2' }),
