@@ -3278,8 +3278,8 @@ function card0(p, edit) {
           el(
             'div',
             { className: 'r' },
-            el('b', { textContent: money((+p.cash || 0) + (+p.fee || 0)) }),
-            el('small', { textContent: 'من الزبون' }),
+            el('b', { textContent: money(toTake(p)) }),
+            el('small', { textContent: p.guest && p.payer === 'المرسل' && !advOf(p) ? 'من المرسل' : 'من الزبون' }),
             el('small', { textContent: 'حصتك ' + money(p.dfee) }),
             el('span', { className: 'pill', textContent: lab(p) }),
           ),
@@ -5109,7 +5109,7 @@ async function sync(p, old) {
               rch: await sha(p.id + p.rc),
               payer: p.payer,
               sender: fin ? '' : p.sender,
-              from: fin ? {} : p.from,
+              from: fin ? (p.from?.adv ? { adv: p.from.adv } : {}) : p.from,
             }
           : {}),
         item: p.item,
@@ -5152,7 +5152,7 @@ async function sync(p, old) {
       .doc('track/' + p.code)
       .set({
         ...(p.doneAt ? { doneAt: p.doneAt } : {}),
-        ...(p.guest ? { g: 1 } : {}),
+        ...(p.guest ? { g: 1, due: dueNow(p) } : {}),
         status: p.status,
         k: kind(p),
         delegation: p.delegation || '',
@@ -5174,6 +5174,7 @@ async function sync(p, old) {
         contact: +p.contact || 0,
         cnote: p.cnote || '',
         code: p.code,
+        due: dueNow(p),
         at: Date.now(),
       });
 }
@@ -5857,7 +5858,7 @@ function nextCard() {
     { className: 'panel' },
     el('small', { textContent: '👉 الطرد الجاي' }),
     el('h2', { textContent: (p.delegation || '') + ' · ' + (p.item || ''), style: 'margin:6px 0' }),
-    el('div', { className: 'cash', textContent: money((+p.cash || 0) + (+p.fee || 0)) }),
+    el('div', { className: 'cash', textContent: money(toTake(p)) }),
     el(
       'div',
       { style: 'display:flex;gap:8px;margin-top:10px' },
@@ -6142,6 +6143,36 @@ const ctInfo = (p) =>
           '📞 ' + CT[p.contact || 0] + (p.contact === 3 && p.cnote ? ' — ' + p.cnote : ''),
       })
     : el('span');
+/* طرود الأفراد: ثمن البضاعة اللي دفعو الموزع للمرسل (from.adv) يرجع من عند المستلم */
+function advOf(p) {
+  return p.guest ? +p.from?.adv || 0 : 0;
+}
+function toTake(p) {
+  const adv = advOf(p);
+  return (+p.cash || 0) + adv + (adv && p.payer === 'المرسل' ? 0 : +p.fee || 0);
+}
+function dueNow(p) {
+  return advOf(p) + (p.payer === 'المستلم' ? +p.fee || 0 : 0);
+}
+function advLines(p, line) {
+  const adv = advOf(p),
+    fee = +p.fee || 0;
+  if (!adv) return [];
+  if (p.payer !== 'المرسل')
+    return [
+      line('عند المرسل تدفع', money(adv)),
+      line('من الزبون: البضاعة', money(adv)),
+      line('من الزبون: التوصيل', money(fee)),
+    ];
+  const net = adv - fee;
+  return [
+    net >= 0
+      ? line('عند المرسل تعطي صافي', money(net))
+      : line('من المرسل تأخذ صافي', money(-net)),
+    line('ثمن البضاعة', money(adv)),
+    line('التوصيل (على المرسل)', money(fee)),
+  ];
+}
 function task(p) {
   const tel = (p.phone || '').replace(/\D/g, ''),
     open = p.status === 0 || p.status === 3,
@@ -6280,8 +6311,9 @@ function task(p) {
   return el(
     'div',
     { className: 'rv' },
-    el('small', { textContent: p.payer === 'المرسل' ? 'تأخذ من المرسل' : 'تأخذ من الزبون' }),
-    el('div', { className: 'rvsum', textContent: money((+p.cash || 0) + (+p.fee || 0)) }),
+    el('small', { textContent: p.payer === 'المرسل' && !advOf(p) ? 'تأخذ من المرسل' : 'تأخذ من الزبون' }),
+    el('div', { className: 'rvsum', textContent: money(toTake(p)) }),
+    ...advLines(p, line),
     line('المستلم', p.client),
     line('الهاتف', p.phone || '—'),
     line('المعتمدية', p.delegation || '—'),
@@ -6453,6 +6485,7 @@ function trackText(v) {
   return (
     (TK[v.k] || '—') +
     (v.delegation ? ' · ' + v.delegation : '') +
+    (open && v.due > 0 ? '\n💵 المستلم يدفع عند الاستلام: ' + money(v.due) : '') +
     (open && c > 0 ? '\n📞 ' + CT[c] + (c === 3 && v.cnote ? ' — ' + v.cnote : '') : '') +
     ([2, 5, 10].includes(v.k) && c === 2 ? '\n⚠️ أُلغي الطرد بعد أن وافق الزبون على التوصيل' : '')
   );
@@ -6475,7 +6508,7 @@ const tCode = el('input', { placeholder: 'EL-XXXXXXXXX', dir: 'ltr' }),
         try {
           const lp = admin && parcels.find((p) => p.code === c);
           let v = lp
-            ? { k: kind(lp), delegation: lp.delegation, contact: lp.contact, cnote: lp.cnote }
+            ? { k: kind(lp), delegation: lp.delegation, contact: lp.contact, cnote: lp.cnote, due: lp.guest ? dueNow(lp) : 0 }
             : null;
           if (!v) {
             const d = await getDoc(doc(fs, 'track/' + c));
@@ -6486,6 +6519,7 @@ const tCode = el('input', { placeholder: 'EL-XXXXXXXXX', dir: 'ltr' }),
                 delegation: x.delegation,
                 contact: x.contact,
                 cnote: x.cnote,
+                due: x.due,
               };
             }
           }
@@ -9331,7 +9365,7 @@ function labelNode(p) {
     el('div', { textContent: '📦 ' + p.item }),
     el('div', {
       className: 'lm',
-      textContent: 'للتحصيل: ' + money((+p.cash || 0) + (+p.fee || 0)),
+      textContent: 'للتحصيل: ' + money(toTake(p)),
     }),
   );
 }
