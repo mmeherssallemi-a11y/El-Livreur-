@@ -3796,6 +3796,7 @@ async function updateSeller(s, ns) {
           ? { prices: sellers.find((x) => x.id === id).prices }
           : {}),
       });
+    if (trusted[id]) await saveTrusted(id, ns);
     log('عدّل البائع ' + ns.name);
     alertBox.textContent = '';
   } catch (e) {
@@ -3814,6 +3815,7 @@ async function removeSeller(s) {
       await unsync(p);
     }
     await db.doc('sellers/' + s.id).delete();
+    if (trusted[s.id]) await saveTrusted(s.id, null);
     log('حذف البائع ' + s.name + ' وطروده');
     alertBox.textContent = '';
   } catch (e) {
@@ -4638,6 +4640,7 @@ function renderOwner() {
 
       box.className = 'row seller';
       box.append(
+        trustToggle(s),
         el(
           'div',
           { className: 'who', dir: 'auto' },
@@ -8017,14 +8020,19 @@ function guestPage() {
         el('span', { style: 'font-size:2.4rem', textContent: ico }),
         el('span', { textContent: t }),
       );
+    const features = el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--card);border:2px solid #fca311;border-radius:14px;padding:8px 4px;margin-bottom:12px;font-size:13px;font-weight:700' },
+      ...[['💰', 'ثمن واضح'], ['📍', 'تتبّع طردك'], ['🕐', 'اطلب في أي وقت']].map(([i, t]) =>
+        el('div', {}, el('div', { textContent: i, style: 'font-size:22px' }), el('div', { textContent: t }))));
     return [
       brand,
+      features,
       el(
         'div',
         { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px' },
         card('login', '🏢', 'الشركات والموزعين'),
         card('home', '👤', 'الأفراد'),
       ),
+      trustedBox(),
       termsRow(),
       contactBox(),
       faqBox,
@@ -9595,6 +9603,56 @@ const spInp = (n) =>
     placeholder: 'افتراضي',
     oninput: () => autoSaveSp(),
   }));
+/* «يثقو فينا»: قائمة عامة فيها اسم الشركة واللوغو فقط */
+let trusted = {};
+function loadTrusted() {
+  db.doc('settings/trusted').onSnapshot(
+    (d) => {
+      trusted = (d.exists() && d.data().list) || {};
+      if (gView === 'start') render();
+      else renderOwner();
+    },
+    (e) => console.warn('trusted', e),
+  );
+}
+async function saveTrusted(id, x) {
+  const list = { ...trusted },
+    c = (x?.company || '').trim();
+  if (c) list[id] = { c, logo: x.logo || '' };
+  else delete list[id];
+  await db.doc('settings/trusted').set({ list });
+  trusted = list;
+}
+function trustedBox() {
+  const l = [...new Map(Object.values(trusted).map((x) => [x.c, x])).values()];
+  if (!l.length) return '';
+  return el('div', { style: 'text-align:center;margin:12px 0' },
+    el('b', { textContent: 'يثقو فينا', style: 'display:block;font-size:14px;margin-bottom:8px' }),
+    el('div', { style: 'display:flex;flex-wrap:wrap;justify-content:center;gap:6px' },
+      ...l.map((x) =>
+        el('div', { style: 'width:56px;padding:5px 2px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:11px;line-height:1.3;overflow-wrap:anywhere' },
+          x.logo.startsWith('data:image/')
+            ? el('img', { src: x.logo, alt: '', style: 'display:block;width:24px;height:24px;border-radius:50%;object-fit:cover;margin:0 auto 3px' })
+            : el('div', { textContent: x.c[0], style: 'width:24px;height:24px;line-height:24px;border-radius:50%;background:var(--line);margin:0 auto 3px;font-weight:800' }),
+          el('div', { textContent: x.c })))));
+}
+function trustToggle(s) {
+  const c = el('input', { type: 'checkbox', checked: !!trusted[s.id], style: 'width:22px;height:22px;flex:none' });
+  c.onchange = async () => {
+    if (c.checked && !(s.company || '').trim()) {
+      c.checked = false;
+      return tell('زيد اسم الشركة قبل.');
+    }
+    try {
+      await saveTrusted(s.id, c.checked ? s : null);
+      renderOwner();
+    } catch (e) {
+      c.checked = !c.checked;
+      tell('تعذّر الحفظ. ثبّت قواعد Firebase.');
+    }
+  };
+  return el('label', { style: 'display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);margin-bottom:8px' }, c, 'يظهر في «يثقو فينا»');
+}
 function loadPrices() {
   db.doc('settings/prices').onSnapshot(
     (d) => {
@@ -9760,6 +9818,7 @@ function pricesPage() {
   ];
 }
 loadPrices();
+loadTrusted();
 pSel.addEventListener('change', () => {
   if (pDelegation.value) {
     pFee.value = feeFor(pSel.value, pDelegation.value) ?? '';
