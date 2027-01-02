@@ -3279,7 +3279,7 @@ function card0(p, edit) {
             'div',
             { className: 'r' },
             el('b', { textContent: money(toTake(p)) }),
-            el('small', { textContent: p.guest && p.payer === 'المرسل' && !advOf(p) ? 'من المرسل' : 'من الزبون' }),
+            el('small', { textContent: (takeOf(p) ? p.from.rv : p.guest && p.payer === 'المرسل' && !advOf(p)) ? 'من المرسل' : 'من الزبون' }),
             el('small', { textContent: 'حصتك ' + money(p.dfee) }),
             el('span', { className: 'pill', textContent: lab(p) }),
           ),
@@ -4855,7 +4855,7 @@ function owes(id) {
     ),
     ds = deposits.filter((x) => x.driver === id);
   return {
-    a: sumOf(del, 'cash') - sumOf(ds, 'a'),
+    a: sumOf(del, 'cash') + del.reduce((t, p) => t + takeAdm(p), 0) - sumOf(ds, 'a'),
     b: sumOf(del, 'fee') - sumOf(del, 'dfee') - sumOf(ds, 'b'),
     ds,
   };
@@ -5109,7 +5109,12 @@ async function sync(p, old) {
               rch: await sha(p.id + p.rc),
               payer: p.payer,
               sender: fin ? '' : p.sender,
-              from: fin ? (p.from?.adv ? { adv: p.from.adv } : {}) : p.from,
+              from: fin
+              ? {
+                  ...(p.from?.adv ? { adv: p.from.adv } : {}),
+                  ...(p.from?.take ? { take: p.from.take, rv: p.from.rv || 0 } : {}),
+                }
+              : p.from,
             }
           : {}),
         item: p.item,
@@ -5988,7 +5993,7 @@ function payRetBtn(d) {
 function moneyPanel() {
   const del = session.items.filter((p) => p.status === 1 || p.dstatus === 1),
     deps = (session.ledger?.deps || []).slice().sort((a, b) => b.at - a.at);
-  const a = sumOf(del, 'cash') - sumOf(deps, 'a'),
+  const a = sumOf(del, 'cash') + del.reduce((t, p) => t + takeAdm(p), 0) - sumOf(deps, 'a'),
     b = sumOf(del, 'fee') - sumOf(del, 'dfee') - sumOf(deps, 'b');
   const box = (t, v, n) =>
     el(
@@ -6135,16 +6140,37 @@ const ctInfo = (p) =>
 function advOf(p) {
   return p.guest ? +p.from?.adv || 0 : 0;
 }
+function takeOf(p) {
+  return p.guest ? +p.from?.take || 0 : 0;
+}
+/* المبلغ اللي اختار الموزع يسلّمو للإدارة باش تخلّص صاحبو */
+function takeAdm(p) {
+  return p.cause === 'to:a' ? takeOf(p) : 0;
+}
 function toTake(p) {
+  const take = takeOf(p);
+  if (take) {
+    const rv = p.from.rv,
+      fee = +p.fee || 0;
+    if (rv) return take + (p.payer === 'المرسل' ? fee : 0);
+    return take + (p.payer === 'المستلم' ? fee : 0);
+  }
   const adv = advOf(p);
   return (+p.cash || 0) + adv + (adv && p.payer === 'المرسل' ? 0 : +p.fee || 0);
 }
 function dueNow(p) {
-  return advOf(p) + (p.payer === 'المستلم' ? +p.fee || 0 : 0);
+  return advOf(p) + (p.from?.rv ? 0 : takeOf(p)) + (p.payer === 'المستلم' ? +p.fee || 0 : 0);
 }
 function advLines(p, line) {
   const adv = advOf(p),
     fee = +p.fee || 0;
+  const take = takeOf(p);
+  if (take)
+    return [
+      line(p.from.rv ? 'من المرسل تأخذ' : 'من المستلم تأخذ', money(toTake(p))),
+      ...(p.from.rv && p.payer === 'المستلم' ? [line('من المستلم تأخذ', money(fee))] : []),
+      line('فلوس ' + (p.from.rv ? 'المستلم' : 'المرسل') + ' عندك', money(take)),
+    ];
   if (!adv) return [];
   if (p.payer !== 'المرسل')
     return [
@@ -6295,7 +6321,7 @@ function task(p) {
   return el(
     'div',
     { className: 'rv' },
-    el('small', { textContent: p.payer === 'المرسل' && !advOf(p) ? 'تأخذ من المرسل' : 'تأخذ من الزبون' }),
+    el('small', { textContent: (takeOf(p) ? p.from.rv : p.payer === 'المرسل' && !advOf(p)) ? 'تأخذ من المرسل' : 'تأخذ من الزبون' }),
     el('div', { className: 'rvsum', textContent: money(toTake(p)) }),
     ...advLines(p, line),
     line('المستلم', p.client),
@@ -7441,13 +7467,18 @@ const gFrom = gPlace('📍 من أين نأخذ الطرد؟'),
   gPay = gSel('من يدفع التوصيل؟', ['المرسل', 'المستلم']),
   gPhone = gIn('رقم هاتفك', 'tel'),
   gSName = gIn('اسم المرسل'),
-  gAdvOn = el('input', {
-    type: 'checkbox',
-    onchange: () => {
-      gAdv.hidden = !gAdvOn.checked;
-      if (!gAdvOn.checked) gAdv.value = '';
+  gAdvOn = el(
+    'select',
+    {
+      onchange: () => {
+        gAdv.hidden = !gAdvOn.value;
+        if (!gAdvOn.value) gAdv.value = '';
+      },
     },
-  }),
+    el('option', { value: '', textContent: 'لا، ما فماش' }),
+    el('option', { value: 'pay', textContent: 'الموزع يدفع للطرف الآخر' }),
+    el('option', { value: 'take', textContent: 'الموزع ياخذ من الطرف الآخر' }),
+  ),
   gAdv = el('input', {
     placeholder: 'المبلغ بالدينار',
     type: 'number',
@@ -7456,7 +7487,7 @@ const gFrom = gPlace('📍 من أين نأخذ الطرد؟'),
     step: '0.1',
     hidden: true,
   }),
-  gAdvRow = el('label', { className: 'prow' }, '💵 فما فلوس يلزم الموزع يدفعها', gAdvOn),
+  gAdvRow = el('label', {}, '💵 فما فلوس مع الطرد؟', gAdvOn),
   gOk = el('input', { type: 'checkbox' }),
   gPrice = el('strong'),
   gMsg = el('p', { className: 's2' });
@@ -7603,9 +7634,10 @@ async function gSend(btn) {
     gMsg.textContent = 'يجب الموافقة على قائمة الممنوعات.';
     return;
   }
-  const adv = gAdvOn.checked ? +gAdv.value : 0;
-  if (gAdvOn.checked && !(adv > 0)) {
-    gMsg.textContent = 'أدخل المبلغ اللي يلزم الموزع يدفعو.';
+  const adv = gAdvOn.value === 'pay' ? +gAdv.value : 0,
+    take = gAdvOn.value === 'take' ? +gAdv.value : 0;
+  if (gAdvOn.value && !(+gAdv.value > 0)) {
+    gMsg.textContent = 'أدخل المبلغ.';
     return;
   }
   if (
@@ -7621,6 +7653,7 @@ async function gSend(btn) {
         ['الطرد', gType.value],
         ['يدفع التوصيل', gPay.value],
         ['يدفعها الموزع', adv ? money(adv) : ''],
+        ['ياخذها الموزع', take ? money(take) : ''],
       ],
     ))
   )
@@ -7643,6 +7676,7 @@ async function gSend(btn) {
       .set({
         from: {
           ...(adv ? { adv } : {}),
+          ...(take ? { take, ...(recv ? { rv: 1 } : {}) } : {}),
           ...(recv
             ? {
                 ...pl(gFrom),
@@ -7687,7 +7721,7 @@ async function gSend(btn) {
       (e) => (e.value = ''),
     );
     gOk.checked = false;
-    gAdvOn.checked = false;
+    gAdvOn.value = '';
     gAdv.value = '';
     gAdv.hidden = true;
     gFrom.gps = gTo.gps = '';
@@ -7841,7 +7875,7 @@ function setRole(r) {
     gMap.hidden = true;
     gpsBtn.textContent = '📌 استعمل موقعي الحالي';
     gMsg.textContent = '';
-    gAdvOn.checked = false;
+    gAdvOn.value = '';
     gAdv.value = '';
     gAdv.hidden = true;
     gFee();
@@ -8224,7 +8258,10 @@ function drawGuests() {
                 el('div', { textContent: 'إلى: ' + pl(g.to) }),
                 el('a', { href: 'tel:' + g.phone, textContent: '📞 ' + g.client + ' ' + g.phone }),
                 el('small', { textContent: 'كود الاستلام: ' + g.rc }),
-                ...(g.from.adv
+                ...(g.from.take
+              ? [el('b', { className: 's2', textContent: '💵 الموزع ياخذ من الطرف الآخر: ' + money(g.from.take) })]
+              : []),
+            ...(g.from.adv
                   ? [
                       el('b', {
                         className: 's2',
@@ -8315,9 +8352,28 @@ function codeModal(p) {
             m.textContent = 'الكود غير صحيح.';
             return;
           }
-          closeModal();
-          sendReport(p, 1);
-          trackLive(p, 1, p.contact || 0, p.cnote || '', c.value.trim());
+                  const code = c.value.trim(),
+          done = (cause) => {
+            closeModal();
+            sendReport(p, 1, '', p.contact || 0, p.cnote || '', p.attempts || 0, p.pk || 0, cause);
+            trackLive(p, 1, p.contact || 0, p.cnote || '', code);
+          };
+        if (!takeOf(p)) return done(p.cause || '');
+        const who = p.from.rv ? 'المستلم' : 'المرسل';
+        openModal('وين باش تسلّم الفلوس؟', [
+          el(
+            'div',
+            { className: 'form' },
+            el('p', { textContent: 'عندك ' + money(takeOf(p)) + ' متاع ' + who }),
+            el('button', {
+              className: 'main',
+              textContent: '🤝 نسلّمها لصاحبها (' + who + ')',
+              onclick: () => done('to:o'),
+            }),
+            el('button', { textContent: '🏢 نسلّمها للإدارة', onclick: () => done('to:a') }),
+          ),
+        ]);
+
         },
       }),
     ),
@@ -8347,6 +8403,9 @@ function guestInfo(p) {
         ]
       : []),
     el('b', { textContent: '💵 التوصيل يدفعه: ' + p.payer }),
+    ...(f.take
+      ? [el('b', { className: 's2', textContent: '💵 الموزع ياخذ من ' + (f.rv ? 'المرسل' : 'المستلم') + ': ' + money(f.take) })]
+      : []),
     ...(f.adv
       ? [el('b', { className: 's2', textContent: '⚠️ الموزع يلزمو يدفع: ' + money(f.adv) })]
       : []),
@@ -8604,11 +8663,12 @@ async function allocCol(driverId, extra = 0, skipId = null) {
     1e-9;
   const live = new Set(parcels.map((p) => p.id)),
     list = allParcels()
-      .filter((p) => p.driver === driverId && p.status === 1 && +p.cash > 0)
+      .filter((p) => p.driver === driverId && p.status === 1 && (+p.cash || 0) + takeAdm(p) > 0)
       .sort((a, b) => (a.doneAt || a.at) - (b.doneAt || b.at));
   for (const p of list) {
-    const ok = pool >= +p.cash - 0.0005;
-    if (ok) pool -= +p.cash;
+    const due = (+p.cash || 0) + takeAdm(p),
+      ok = pool >= due - 0.0005;
+    if (ok) pool -= due;
     if (live.has(p.id) && !!p.col !== ok) await save({ ...p, col: ok }, true, { silent: true });
   }
 }
@@ -8659,7 +8719,7 @@ function recalc() {
       drivers.map((d) => d.id),
       deposits.map((x) => x.id + ':' + x.driver + ':' + x.a),
       parcels
-        .filter((p) => p.driver && p.status === 1 && +p.cash > 0)
+        .filter((p) => p.driver && p.status === 1 && (+p.cash || 0) + takeAdm(p) > 0)
         .map((p) => p.id + ':' + p.cash + ':' + (p.doneAt || p.at)),
     ]);
     if (sig !== reconSig) {
@@ -10611,6 +10671,36 @@ const blackBanner = (p) => {
 function card(p, edit) {
   const r = card0(p, edit),
     open = p.status === 0 || p.status === 3;
+  if (admin && takeOf(p) && p.status === 1) {
+    const who = p.from.rv ? 'المستلم' : 'المرسل';
+    r.append(
+      el('div', {
+        style: 'font-weight:700;margin-top:6px',
+        textContent:
+          '💵 ' +
+          money(takeOf(p)) +
+          ' متاع ' +
+          who +
+          (p.cause === 'to:a'
+            ? p.takePaid
+              ? ' · للإدارة · خلص ✅'
+              : ' · الموزع يسلّمها للإدارة'
+            : p.cause === 'to:o'
+              ? ' · الموزع سلّمها لصاحبها'
+              : ' · الموزع ما اختارش'),
+      }),
+    );
+    if (p.cause === 'to:a' && !p.takePaid)
+      r.append(
+        el('button', {
+          textContent: '✅ خلّصت ' + who,
+          onclick: (e) => {
+            e.stopPropagation();
+            if (confirm('تأكيد: خلّصت ' + who + '؟')) save({ ...p, takePaid: true });
+          },
+        }),
+      );
+  }
   if ((admin || open) && p.phone && !(admin && selMode && p.status === 3))
     r.append(
       el('a', {
