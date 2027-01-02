@@ -7583,6 +7583,7 @@ async function gSend(btn) {
     gFrom.gps = gTo.gps = '';
     locMsg.textContent = '';
     clearInterval(locTimer);
+    gForm.restart?.();
     gFromHide(false);
     gMap.hidden = true;
     gpsBtn.textContent = '📌 استعمل موقعي الحالي';
@@ -7703,6 +7704,7 @@ function setRole(r) {
     gFrom.gps = gTo.gps = '';
     locMsg.textContent = '';
     clearInterval(locTimer);
+    gForm.restart?.();
     gFromHide(false);
     gMap.hidden = true;
     gpsBtn.textContent = '📌 استعمل موقعي الحالي';
@@ -7727,15 +7729,50 @@ function setRole(r) {
       const from = (...k) => box(rc ? '📤 المرسل' : '📤 المرسل (إنت)', ...k),
         to = (...k) => box(rc ? '📥 المرسل إليه (إنت)' : '📥 المرسل إليه', ...k),
         parcel = box('📦 الطرد', gType, gDesc, gAdvRow, gAdv);
-      return rc
-        ? [to(gName, gRPhone, ...gTo.nodes), from(gSName, gPhone, ...gFrom.nodes, locBtn, locMsg), parcel]
-        : [from(gPhone, ...gFrom.nodes, gpsBtn, gMap), to(gName, gRPhone, ...gTo.nodes, locBtn, locMsg), parcel];
+      const steps = rc
+        ? [
+            [to(gName, gRPhone, ...gTo.nodes), [gName, gRPhone, gTo.dlg, gTo.addr]],
+            [from(gSName, gPhone, ...gFrom.nodes, locBtn, locMsg), [gSName, gPhone, gFrom.dlg, gFrom.addr]],
+          ]
+        : [
+            [from(gPhone, ...gFrom.nodes, gpsBtn, gMap), [gPhone, gFrom.dlg, gFrom.addr]],
+            [to(gName, gRPhone, ...gTo.nodes, locBtn, locMsg), [gName, gRPhone, gTo.dlg, gTo.addr]],
+          ];
+      steps.push([el('div', {}, parcel, gPay, gPrice, gCheck, gBtn, gMsg), []]);
+      let i = 0;
+      const err = el('p', { className: 's2' }),
+        count = el('small', { style: 'display:block;text-align:center;margin-bottom:8px' }),
+        prev = el('button', { type: 'button', textContent: 'السابق', style: 'flex:1;min-height:48px', onclick: () => show(i - 1) }),
+        next = el('button', {
+          type: 'button',
+          className: 'main',
+          textContent: 'التالي',
+          style: 'flex:1;min-height:48px',
+          onclick: () => {
+            /* الخانة المخبية (بعد GPS) ما تتطلبش */
+            const bad = steps[i][1].find(
+              (f) => !f.hidden && (!f.value.trim() || (f.type === 'tel' && !/^[0-9]{8}$/.test(normTel(f.value)))),
+            );
+            if (bad) {
+              err.textContent = bad.type === 'tel' ? 'أدخل رقماً من 8 أرقام.' : 'أكمل كل الخانات.';
+              return bad.focus();
+            }
+            show(i + 1);
+          },
+        });
+      const show = (n) => {
+        i = n;
+        steps.forEach(([node], k) => (node.hidden = k !== n));
+        count.textContent = n + 1 + ' / ' + steps.length;
+        prev.hidden = n === 0;
+        next.hidden = n === steps.length - 1;
+        err.textContent = '';
+        scrollTo(0, 0);
+      };
+      show(0);
+      gForm.restart = () => show(0);
+      return [count, ...steps.map(([node]) => node), err, el('div', { style: 'display:flex;gap:10px' }, prev, next)];
     })(),
-    gPay,
-    gPrice,
-    gCheck,
-    gBtn,
-    gMsg,
   );
 }
 setRole('send');
@@ -12741,6 +12778,7 @@ onAuthStateChanged(auth, (u) => {
   Object.assign(D, {"Contactez-nous · اتصل بنا": "Contactez-nous · اتصل بنا", "نسخة احتياطية (مرّ أكثر من أسبوع)": "Sauvegarde (plus d’une semaine)", "تدقيق إيداعات الموزعين (كل المدة)": "Audit des dépôts des livreurs (toute la période)", "رقم الهاتف يجب أن يتكون من 8 أرقام": "Le numéro doit contenir 8 chiffres", "أدخل المبلغ اللي يلزم الموزع يدفعو": "Saisissez le montant que le livreur doit payer", "تم الاتصال وتأجيل التوصيل ليوم آخر": "Contacté, livraison reportée à un autre jour", "استلمت الإدارة مال الطرد من الموزع": "L’admin a reçu l’argent du colis du livreur", "سبب الإلغاء يؤثّر على تنقيط الموزع": "Le motif d’annulation influe sur la note du livreur", "نصف رسوم الإرجاع، تستحقها من الشركة": "Moitié des frais de retour, due par la société", "عند الموزع (لم تُسلَّم للإدارة بعد)": "Chez le livreur (pas encore remis à l’admin)", "تواصل معانا، نعملولك حساب باسم وكود": "Contactez-nous, nous créons votre compte avec nom et code", "وافق أولًا على سياسات وشروط التطبيق": "Acceptez d’abord les politiques et conditions", "من: موقع المرسل (اضغط لفتح الخريطة)": "De : position de l’expéditeur (ouvrir la carte)", "قيمة التخفيض من ثمن التوصيل (دينار)": "Remise sur le prix de livraison (dinars)", "عند الإدارة (لم يُسدَّد للبائع بعد)": "Chez l’admin (pas encore payé au vendeur)", "لازم تدخّل المبلغ (0 إذا ما فما شي)": "Saisissez le montant (0 s’il n’y a rien)", "قول للمرسل يكتب اسمك ورقمك على الطرد": "Dites à l’expéditeur d’écrire votre nom et numéro sur le colis", "تم الاتصال والزبون موافق على التوصيل": "Contacté, le client accepte la livraison", "أكمل جميع الخانات الإجبارية قبل الحفظ": "Remplissez les champs obligatoires avant d’enregistrer", "استلام من الزبون (في انتظار المصادقة)": "Reçu du client (en attente de validation)", "ملاحظة للموزع (هشّ، اتصل قبل الوصول…)": "Note au livreur (fragile, appeler avant…)", "لازم تدخّل رسوم الإرجاع لكل طرد محدّد": "Saisissez les frais de retour de chaque colis sélectionné", "عند الموزعين (لم يُسلَّم للإدارة بعد)": "Chez les livreurs (pas encore remis à l’admin)", "اترك الخانة فارغة لاستعمال السعر العام": "Laissez vide pour le tarif général", "يسلّمك صاحب التوصيل الرمز الجديد مباشرة": "Le responsable vous remet directement le nouveau code", "الأموال عند الإدارة · لم يُخلَّص البائع": "Argent chez l’admin · vendeur non payé", "أرشفة الطرود المنتهية الأقدم من 90 يومًا": "Archiver les colis terminés de plus de 90 jours", "تعذّر تحديد الموقع، فعّل GPS وحاول مجدداً": "Localisation impossible, activez le GPS et réessayez", "تعذّرت النسخة الاحتياطية، لم يُحفظ أي ملف": "Sauvegarde impossible, aucun fichier enregistré", "معامل الطريق (المسافة الفعلية ÷ المباشرة)": "Coefficient route (distance réelle ÷ directe)", "تم الإلغاء بعد أن وافق الزبون على التوصيل": "Annulé après accord du client", "يصل طلبك للإدارة وتتواصل معك لإرسال الكود": "L’administration reçoit votre demande et vous envoie le code", "لا توجد مبالغ مستحقة على هذا الموزع حاليًا": "Aucun montant dû par ce livreur", "احتساب المسافة من القاعدة إلى البائع أيضًا": "Compter aussi la distance de la base au vendeur", "ما هو محذوف فقط، دون تغيير الموجود. متابعة": "Seulement les éléments supprimés, sans modifier l’existant. Continuer", "عدد الطرود الموصَلة في كل يوم من آخر 7 أيام": "Colis livrés par jour sur les 7 derniers jours", "ثمن البضاعة للطرود الموصَلة هذا الشهر (كاش)": "Prix des colis livrés ce mois (espèces)", "لم يتم الحفظ. تحقق من الاتصال وحاول مرة أخرى": "Non enregistré. Vérifiez la connexion et réessayez", "منذ آخر إيداع — المجموع الجملي في صفحة حسابي": "Depuis le dernier dépôt — total dans « Mon compte »", "السوم حسب المسافة، ويظهرلك قبل ما تأكد الطلب": "Prix selon la distance, affiché avant de confirmer", "تعذّر تحميل البيانات. تحقق من قواعد Firebase": "Chargement impossible. Vérifiez les règles Firebase", "صف مرفوض (بيانات ناقصة أو معتمدية غير معروفة)": "Ligne rejetée (données incomplètes ou délégation inconnue)", "وقت التسليم المفضّل (اختياري)، مثل: بعد 17:00": "Horaire préféré (facultatif), ex. : après 17:00", "تعذّر إرسال تحديث سجّلته دون اتصال، أعد إرساله": "Mise à jour hors ligne non envoyée, renvoyez-la", "أُلغي الطرد بعد أن وافق الزبون على التوصيل": "Colis annulé après accord du client", "ثبّت في الولاية والمعتمدية والعنوان قبل التأكيد": "Vérifiez gouvernorat, délégation et adresse avant de confirmer", "لا أرسل ممنوعات (مال، أسلحة، مخدرات، مواد خطرة)": "Je n’envoie pas d’articles interdits (argent, armes, drogues, produits dangereux)", "تم تأجيل توصيل طردك حسب طلبك. سنعاود الاتصال بك": "Livraison reportée à votre demande. Nous vous rappellerons", "لا يمكن استلام أكثر من المبلغ المستحق على الموزع": "Impossible de recevoir plus que le montant dû", "باش يوصلك الإشعار على تليفونك حتى والتطبيق مسكّر": "Recevez les notifications même quand l’application est fermée", "متصفحك لا يدعم المسح. استعمل Chrome على الأندرويد": "Scan non pris en charge. Utilisez Chrome sur Android", "مكافأة البائع: طرود واصلة في الأسبوع (0 = موقوفة)": "Prime vendeur : colis livrés par semaine (0 = désactivée)", "نخدمو في تونس الكبرى: تونس، أريانة، بن عروس ومنوبة": "Nous desservons le Grand Tunis : Tunis, Ariana, Ben Arous et Manouba", "موزّعنا في الطريق إليك. المرجو الجاهزية للاستلام 🚚": "Notre livreur arrive. Merci de vous préparer à recevoir 🚚", "لا توجد وصولات محمّلة بعد. أعد فتح الكشف بعد لحظات": "Reçus pas encore chargés. Rouvrez le relevé dans un instant", "السلام عليكم، معاك الموزع متاع EL Livreur بخصوص طردك": "Bonjour, je suis le livreur d’EL Livreur, au sujet de votre colis", "حالة الاتصال بالزبون (تتغيّر من الإدارة والموزع فقط)": "Contact client (modifiable par l’admin et le livreur seulement)", "السلام عليكم، أنا موزّع EL Livreur في الطريق إليك بالطرد": "Bonjour, livreur EL Livreur, j’arrive avec votre colis", "تقديم معلومات صحيحة، وتغليف الطرد جيدًا، ووصف محتواه بصدق": "Donner des informations exactes, bien emballer et décrire honnêtement le contenu", "تحقّق من الشبكة أو من رصيد الإنترنت. يعود التطبيق تلقائيًا": "Vérifiez le réseau ou le forfait. L’application reprendra seule", "حُفظ التأجيل في هاتفك، لكن تعذّر إرسال الرسالة إلى الإدارة": "Report enregistré sur le téléphone, mais message non envoyé à l’admin", "الطرد تم استلامه من البائع، ما ينجمش يكون ملغى قبل الاستلام": "Colis déjà récupéré : il ne peut pas être annulé avant l’enlèvement", "تُخصم من مستحقات البائع، ولا تدخل في المبلغ الذي بيد الموزع": "Déduit du solde du vendeur, hors montant détenu par le livreur", "نحاول الاتصال بك لتأكيد توصيل طردك. المرجو الرد على مكالمتنا": "Nous essayons de confirmer la livraison. Merci de répondre à notre appel", "من يعرف رقم هاتف المرسل يمكنه الاطلاع على قائمة طروده وحالتها": "Toute personne connaissant le numéro de l’expéditeur voit ses colis et leur état", "يضاف عند تبليغك بالتوصيل ويُحذف بعد مصادقة الإدارة على استلامه": "Ajouté à votre rapport de livraison, retiré après validation par l’admin", "الأفضلية للموزع الأكثر طرودًا في نفس المعتمدية، ثم الأقل حملًا": "Priorité au livreur ayant le plus de colis dans la délégation, puis le moins chargé", "لم يتم الإرسال. تأكد من الاتصال، أو اطلب من الإدارة تحديث الطرد": "Non envoyé. Vérifiez la connexion ou demandez à l’admin de mettre à jour", "هذا المبلغ دخل في خلاص سابق، وتعديله لا يغيّر ما تم دفعه. تكمّل": "Montant inclus dans un paiement antérieur, le modifier ne change rien au payé. Continuer", "رمز الدخول لا يتغيّر. إذا بدّلت الاسم، يدخل الموزع بالاسم الجديد": "Le code ne change pas. Si le nom change, le livreur utilise le nouveau", "يُحسب من نسبة النجاح (80%) وعدد التوصيلات (20%، السقف 20 توصيلة)": "Calculé sur le taux de réussite (80 %) et les livraisons (20 %, max 20)", "اضغط «الأفراد»، اختار «نبعث طرد» ولا «نستقبل طرد»، عمر الخانات وأكد": "Appuyez sur « Particuliers », choisissez envoyer ou recevoir, remplissez puis confirmez", "المسافة = من القاعدة إلى البائع ثم من البائع إلى الزبون (تقديرية بين مراكز المعتمديات)": "Distance = base → vendeur → client (estimée entre centres de délégations)", "قد نعدّل هذه الشروط، ونطلب موافقتك من جديد عند أي تغيير مهم. تخضع الشروط للقانون التونسي": "Ces conditions peuvent changer avec votre accord. Droit tunisien applicable", "تُقسَّم الرسوم مناصفةً بين الموزع والشركة، وتظهر في كل الحسابات وتُخصم من مستحقات البائع": "Frais partagés entre livreur et société, affichés partout et déduits du vendeur", "يمكنك طلب الاطلاع على معطياتك أو تصحيحها أو حذفها لدى إدارة EL Livreur، وفق القانون التونسي": "Vous pouvez consulter, corriger ou supprimer vos données auprès d’EL Livreur, selon la loi tunisienne", "تطبيق لطلب وتتبّع توصيل الطرود للأفراد والشركات. إرسال الطلب لا يعني قبوله، ويحق للإدارة رفضه": "Demande et suivi de livraison de colis. L’envoi d’une demande ne vaut pas acceptation", "Appuyez sur « الأفراد » (Particuliers), choisissez envoyer ou recevoir, remplissez puis confirmez": "Appuyez sur « Particuliers », choisissez envoyer ou recevoir, remplissez puis confirmez", "هذه الإيداعات المسجّلة تفوق ما تسلّمو الموزع فعلًا، غالبًا من اختبارات أو أخطاء قديمة. افتح الإيداعات وامسح الخاطئ": "Ces dépôts dépassent ce que le livreur a remis. Ouvrez-les et supprimez les erreurs", "المدة التقديرية من 24 إلى 72 ساعة عمل من قبول الطلب، وقد تتغيّر لظروف خارجة عن إرادتنا. كود الاستلام يُعطى للمستلم فقط، والمرسل مسؤول عن المحافظة عليه": "Délai estimé : 24 à 72 h ouvrées après acceptation, variable en cas d’imprévu. Le code va au seul destinataire ; l’expéditeur doit le protéger", "يُمنع إرسال المخدرات والأسلحة والمتفجرات والمواد الخطرة أو القابلة للاشتعال والحيوانات والأموال وكل ما يمنعه القانون. ويحق لنا رفض الطرد وإبلاغ السلطات": "Interdits : drogues, armes, explosifs, produits dangereux ou inflammables, animaux, argent et tout article illégal. Nous pouvons refuser le colis et alerter les autorités", "تُقدَّم شكوى التلف أو النقص خلال 48 ساعة من التسليم، وشكوى الضياع خلال 15 يومًا من الموعد المتوقع. التعويض حسب القيمة المثبتة بفاتورة أو ما يعادلها، بسقف 100 دينار للطرد، ولا يشمل سوء التغليف أو التصريح الخاطئ": "Réclamation : 48 h pour dommage ou manque, 15 jours pour perte. Indemnité selon la valeur prouvée par facture, max 100 dinars par colis, hors mauvais emballage ou fausse déclaration", "يُعرض سعر التوصيل قبل تأكيد الطلب. الدفع نقدًا، أو إلكترونيًا عند توفّره، ويدفع المرسل أو المستلم حسب الاختيار وقت الطلب. في حالة الإرجاع يتحمّل المرسل مصاريفه في حدود سعر التوصيل الأصلي، إلا إذا كان السبب خطأ منّا": "Le prix est affiché avant confirmation. Paiement en espèces ou électronique si disponible, par l’expéditeur ou le destinataire. En cas de retour, l’expéditeur paie dans la limite du prix initial, sauf erreur de notre part", "خدمة توصيل تونسية للأفراد والتجّار. تريد إرسال طرد إلى قريب أو صديق، أو استلام غرض من مكان بعيد عنك؟ نأخذه من صاحبه ونوصله إلى الباب، وتتابع حالته برمز التتبّع. وللتجّار، نوصل طلبيات حرفائكم ونتكفّل بتحصيل ثمنها عند التسليم، بحسابات واضحة": "Service tunisien de livraison pour particuliers et commerçants. Nous prenons votre colis et le livrons à la porte, avec un code de suivi. Pour les commerçants, nous encaissons à la livraison avec des comptes clairs", "نجمع الاسم ورقم الهاتف والعنوان والموقع الجغرافي عند مشاركته وتفاصيل الطرد، لغرض التوصيل والتتبّع. يطّلع عليها من يلزمه ذلك لإنجاز التوصيل، وتُخزَّن لدى خدمة Google Firebase. لا نبيعها، ونحتفظ بها سنة من آخر عملية، إلا إذا فرض القانون مدة أطول": "Nous collectons nom, téléphone, adresse, position partagée et détails du colis pour la livraison et le suivi. Accès limité au nécessaire, stockage chez Google Firebase. Pas de vente ; conservation un an, sauf obligation légale"});
   Object.assign(D, { 'ابعث رابط للطرف الآخر باش يحدد موقعو': 'Envoyer un lien à l’autre personne pour sa position', 'هذا موقعي': 'Voici ma position', 'اضغط الزر وإنت في بلاصة التوصيل': 'Appuyez quand vous êtes au lieu de livraison', 'تبعث موقعك، شكرًا': 'Position envoyée, merci', 'وصل الموقع': 'Position reçue' });
   Object.assign(D, { 'المرسل (إنت)': 'Expéditeur (vous)', 'المرسل': 'Expéditeur', 'المرسل إليه (إنت)': 'Destinataire (vous)', 'المرسل إليه': 'Destinataire', 'الطرد': 'Colis' });
+  Object.assign(D, { 'السابق': 'Précédent', 'التالي': 'Suivant' });
   /* أجزاء الجمل المركبة مع أرقام وأسماء */
   const F = 'مرحبا =Bonjour |إنجاز اليوم =Avancement du jour |وصّلت: =Livrés : |كاش محصَّل: =Espèces encaissées : |حصتك: =Votre part : | طرود= colis|محاولات: =Tentatives : |حصتك =Votre part |من الزبون=du client|عند الموزع (لم تُسلَّم للإدارة بعد): =Chez le livreur (pas encore remis) : |وصولاتي (=Mes reçus (| د.ت= DT'.split('|').map((p) => p.split('='));
   const tr = (v) => {
