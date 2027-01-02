@@ -6835,6 +6835,7 @@ function sellerHome() {
   );
   return [
     ...top,
+    consentLine(),
     ...(rd > 0
       ? [
           el('div', {
@@ -9643,12 +9644,93 @@ function trustedBox() {
             : el('div', { textContent: x.c[0], style: 'width:24px;height:24px;line-height:24px;border-radius:50%;background:var(--line);margin:0 auto 3px;font-weight:800' }),
           el('div', { textContent: x.c })))));
 }
+/* موافقة البائع على الظهور: consent/{مفتاح البائع} */
+const consents = {},
+  mine = {};
+function consentOf(s) {
+  if (!s.pin) return null;
+  const t = s.id + '|' + s.name + '|' + s.pin;
+  if (!(t in consents)) {
+    consents[t] = null;
+    keyOf(s.name, s.pin).then((k) =>
+      db.doc('consent/' + k).onSnapshot(
+        (d) => {
+          consents[t] = d.exists() ? d.data().ok : null;
+          if (consents[t] === false && trusted[s.id]) saveTrusted(s.id, null).catch(() => {});
+          renderOwner();
+        },
+        (e) => console.warn('consent', e),
+      ),
+    );
+  }
+  return consents[t];
+}
+async function setConsent(key, ok) {
+  try {
+    await db.doc('consent/' + key).set({ ok, at: Date.now() });
+    mine[key] = ok;
+    render();
+  } catch (e) {
+    tell('تعذّر حفظ جوابك. حاول مرة أخرى.');
+  }
+}
+function askConsent(key) {
+  if (document.querySelector('dialog[open]')) return false;
+  const d = el('dialog', { className: 'ask' }),
+    end = (v) => {
+      d.close();
+      d.remove();
+      if (v !== undefined) setConsent(key, v);
+    };
+  d.append(
+    el('h2', { textContent: 'يثقو فينا', style: 'margin:0 0 8px' }),
+    el('p', { textContent: 'تحب اسم شركتك واللوغو متاعك يظهرو للناس الكل في «يثقو فينا»؟' }),
+    el('div', { className: 'askb' },
+      el('button', { type: 'button', textContent: 'لا', onclick: () => end(false) }),
+      el('button', { type: 'button', className: 'main', textContent: 'نعم', onclick: () => end(true) })),
+  );
+  document.body.append(d);
+  d.showModal();
+  return true;
+}
+/* سطر في صفحة البائع: جوابو، وينجم يبدّلو */
+function consentLine() {
+  const key = session.key;
+  if (!(key in mine)) {
+    mine[key] = undefined;
+    db.doc('consent/' + key)
+      .get()
+      .then((d) => {
+        mine[key] = d.exists() ? d.data().ok : null;
+        if (session?.key !== key) return;
+        render();
+        if (mine[key] === null) setTimeout(() => session?.key === key && askConsent(key), 800);
+      })
+      .catch((e) => {
+        delete mine[key];
+        console.warn('consent', e);
+      });
+  }
+  const v = mine[key];
+  if (v === undefined) return '';
+  return el('button', {
+    type: 'button',
+    style: 'width:100%;margin:6px 0;font-size:.85rem',
+    textContent: '«يثقو فينا»: ' + (v === true ? 'موافق' : v === false ? 'موش موافق' : 'ما جاوبتش') + ' · غيّر',
+    onclick: () => askConsent(key),
+  });
+}
 function trustToggle(s) {
+  const ok = consentOf(s);
   const c = el('input', { type: 'checkbox', checked: !!trusted[s.id], style: 'width:22px;height:22px;flex:none' });
   c.onchange = async () => {
     if (c.checked && !(s.company || '').trim()) {
       c.checked = false;
       return tell('زيد اسم الشركة قبل.');
+    }
+    if (c.checked && ok !== true) {
+      c.checked = false;
+      return tell(ok === false ? 'البائع ما وافقش.' : 'البائع مازال ما جاوبش.');
     }
     try {
       await saveTrusted(s.id, c.checked ? s : null);
@@ -9658,7 +9740,8 @@ function trustToggle(s) {
       tell('تعذّر الحفظ. ثبّت قواعد Firebase.');
     }
   };
-  return el('label', { style: 'display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);margin-bottom:8px' }, c, 'يظهر في «يثقو فينا»');
+  return el('label', { style: 'display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);margin-bottom:8px' }, c, 'يظهر في «يثقو فينا»',
+    el('small', { textContent: ok === true ? '✅ وافق' : ok === false ? '✖️ رفض' : '⏳ ما جاوبش' }));
 }
 function loadPrices() {
   db.doc('settings/prices').onSnapshot(
