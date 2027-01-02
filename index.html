@@ -2912,6 +2912,9 @@ html[dir="ltr"] .linkbtn.backbtn::before {
   text-align: right !important;
 }
 /* إطار برتقالي وإضاءة خفيفة لكارطات البائعين والموزعين */
+.row.seller:not(.full) .more {
+  display: none !important;
+}
 .row.seller {
   border: 1.5px solid #ff8c00 !important;
   box-shadow: 0 0 10px rgba(255, 140, 0, 0.35) !important;
@@ -3884,10 +3887,12 @@ function editForm(s) {
           gov: gv.value,
           dlg: dl2.value,
         });
+        box.remove();
+        modalSig = '';
         renderOwner();
       },
     }),
-    el('button', { textContent: 'إلغاء التعديل', onclick: () => renderOwner() }),
+    el('button', { textContent: 'إلغاء التعديل', onclick: () => { box.remove(); modalSig = ''; renderOwner(); } }),
   );
   return box;
 }
@@ -4598,8 +4603,7 @@ function renderOwner() {
   head.replaceChildren(summary(shown, true));
   list.replaceChildren(...listOf(shown, true));
   renderArchive(opts);
-  sellerList.replaceChildren(
-    ...sellers.map((s) => {
+  const sellerCard = (s) => {
       const due = parcels
         .filter((p) => p.seller === s.id && kind(p) === 1)
         .reduce((t, p) => t + p.price, 0);
@@ -4697,7 +4701,8 @@ function renderOwner() {
         el(
           'div',
           { className: 'acts' },
-          copy,
+          more(copy),
+          ...[
           el('button', {
             textContent: '📄 كشف حساب',
             onclick: () =>
@@ -4731,6 +4736,7 @@ function renderOwner() {
           }),
           el('button', { textContent: '📦 الإرجاع', onclick: () => returnsModal(s) }),
           el('button', { textContent: '🧾 فاتورة', onclick: () => invoiceModal(s) }),
+          ].map(more),
           link,
           change,
           del,
@@ -4815,7 +4821,10 @@ function renderOwner() {
         box.append(pay);
       }
       return box;
-    }),
+  };
+  sellerCard_ = sellerCard;
+  sellerList.replaceChildren(
+    ...sellers.map((s) => openOnTap(sellerCard(s), () => showSeller(s.id))),
   );
 }
 
@@ -5379,7 +5388,10 @@ function driversPage() {
             el('button', { className: 'main', textContent: 'سجّل الموزع', onclick: addDriver }),
           ),
         ]
-      : drivers.map((d) => {
+      : drivers.map((d) => openOnTap(driverCard(d), () => showDriver(d.id)))),
+  ];
+}
+function driverCard(d) {
           const a = parcels.filter((p) => p.driver === d.id),
             done = a.filter((p) => p.status === 1 || p.status === 4),
             end = done.length + a.filter((p) => p.status === 2 && p.cause !== 'customer').length,
@@ -5416,6 +5428,7 @@ function driversPage() {
                       className: 'ic',
                       textContent: '💬',
                       onclick: () => {
+                        closeModal();
                         page = 'me';
                         render();
                         aSel.value = 'd:' + d.id;
@@ -5453,17 +5466,17 @@ function driversPage() {
             el(
               'div',
               { className: 'acts' },
-              el('button', {
+              more(el('button', {
                 className: o.a > 0.0005 || o.b > 0.0005 ? 'main' : '',
                 disabled: !(o.a > 0.0005 || o.b > 0.0005),
                 style: o.a > 0.0005 || o.b > 0.0005 ? '' : 'opacity:.45',
                 textContent: '💵 استلام مبلغ',
                 onclick: () => depositForm(d),
-              }),
+              })),
               el('button', { textContent: '✏️ تعديل', onclick: () => editDriver(d) }),
-              el('button', { textContent: '⚖️ مكافأة/خصم', onclick: () => adjForm(d) }),
-              payRetBtn(d),
-              el('button', {
+              more(el('button', { textContent: '⚖️ مكافأة/خصم', onclick: () => adjForm(d) })),
+              more(payRetBtn(d)),
+              more(el('button', {
                 textContent: '📜 سجل المعاملات',
                 onclick: () =>
                   openModal(
@@ -5477,13 +5490,11 @@ function driversPage() {
                       (x) => depRowAdmin(d, x).lastChild,
                     ),
                   ),
-              }),
+              })),
               el('span', {}, 'رمز الدخول: ', maskedCode(d.pin)),
               del,
             ),
           );
-        })),
-  ];
 }
 function exportCSV() {
   const q = (v) => {
@@ -5544,7 +5555,48 @@ const modal = el('div', {
   },
 });
 document.body.append(modal);
+let cardOpen = false,
+  sellerCard_ = null;
+const more = (n) => (n.classList.add('more'), n);
+function openOnTap(card, open) {
+  card.style.cursor = 'pointer';
+  card.addEventListener('click', (e) => {
+    if (!e.target.closest('button,a,input,label,select,textarea,.form,.mcode')) open();
+  });
+  return card;
+}
+function showCard(title, find, build, sig) {
+  const make = () => {
+    const x = find();
+    if (!x) return null;
+    const card = build(x);
+    card.classList.add('full');
+    return { t: title(x), n: [card], sig: sig(x) };
+  };
+  const m = make();
+  if (!m) return;
+  openModal(m.t, m.n, make);
+  cardOpen = true;
+}
+function showSeller(id) {
+  showCard(
+    (s) => s.company || s.name,
+    () => sellers.find((x) => x.id === id),
+    (s) => sellerCard_(s),
+    (s) =>
+      JSON.stringify([s, trusted[id], parcels.filter((p) => p.seller === id), receipts.filter((x) => x.sid === id)]),
+  );
+}
+function showDriver(id) {
+  showCard(
+    (d) => d.name,
+    () => drivers.find((x) => x.id === id),
+    driverCard,
+    (d) => JSON.stringify([d, parcels.filter((p) => p.driver === id), depsOf(id), adj.filter((x) => x.driver === id)]),
+  );
+}
 function closeModal() {
+  cardOpen = false;
   if (onModalClose) {
     onModalClose();
     onModalClose = null;
@@ -5614,6 +5666,7 @@ function showParcel(id) {
 }
 function refreshModal() {
   if (modal.hidden || !modalMake) return;
+  if (modal.querySelector('.row.full > .form')) return;
   const m = modalMake();
   if (!m) return closeModal();
   if (m.sig !== modalSig) {
@@ -11830,6 +11883,11 @@ document.addEventListener(
 addEventListener('popstate', (e) => {
   if (e.state?.liv) return;
   if (!admin && !session) return history.back();
+  if (cardOpen && !modal.hidden) {
+    closeModal();
+    history.pushState({ liv: 1 }, '');
+    return;
+  }
   closeModal();
   sheet.hidden = true;
   if (admin) page = 'home';
