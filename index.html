@@ -9733,7 +9733,8 @@ function trustToggle(s) {
     }
   };
   return el('label', { style: 'display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);margin-bottom:8px' }, c, 'يظهر في «يثقو فينا»',
-    el('small', { textContent: ok === true ? '✅ وافق' : ok === false ? '✖️ رفض' : '⏳ ما جاوبش' }));
+    el('small', { textContent: ok === true ? '✅ وافق' : ok === false ? '✖️ ما وافقش' : '⏳ ما جاوبش',
+      style: 'font-weight:800;color:' + (ok === true ? '#2e9e5b' : ok === false ? '#e5383b' : '#fb8c00') }));
 }
 function loadPrices() {
   db.doc('settings/prices').onSnapshot(
