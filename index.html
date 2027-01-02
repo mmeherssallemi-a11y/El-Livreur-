@@ -2904,6 +2904,13 @@ html[dir="ltr"] .linkbtn.backbtn::before {
 :root[data-theme="light"] .tile span, :root[data-theme="light"] .tile small, :root[data-theme="light"] .kpi span { color: #4a5470 !important; opacity: 1; }
 :root[data-theme="light"] .tile .ei, :root[data-theme="light"] .kpi .ei { color: #e07b00; }
 :root[data-theme="light"] .tabs { background: #fff !important; border-top: 1px solid #e1e5ee; }
+/* العربية: كل الخانات من اليمين (الفرنسية تقعد من اليسار) */
+:root:not([dir="ltr"]) input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+:root:not([dir="ltr"]) input::placeholder,
+:root:not([dir="ltr"]) textarea,
+:root:not([dir="ltr"]) select {
+  text-align: right !important;
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3f5f9e"><link rel="apple-touch-icon" href="icon-192.png">
