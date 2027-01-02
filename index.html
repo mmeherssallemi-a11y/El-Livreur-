@@ -5720,19 +5720,8 @@ function renderHome() {
     if (f) {
       f.after(attentionPanel());
       f.after(searchBox);
-      f.after(...[g, trackBox].filter(Boolean));
-      const add = el('button', {
-        className: 'main',
-        textContent: '➕ طرد جديد',
-        style: 'width:100%;margin:10px 0;min-height:54px;font-size:1.15rem',
-        onclick: () => {
-          page = 'track';
-          trackSub = 'add';
-          render();
-          scrollTo(0, 0);
-        },
-      });
-      f.after(add, homeBox.querySelector('.attn'));
+      f.after(...[g].filter(Boolean));
+      f.after(homeBox.querySelector('.attn'));
     }
   } catch (e) {}
 }
@@ -5810,7 +5799,6 @@ function renderHome0() {
       textContent: '📷 مسح QR لطرد',
       onclick: scanQR,
     }),
-    trackBox,
   );
 }
 let dTab = 'home';
