@@ -7940,13 +7940,6 @@ const TERMS = [
     'قد نعدّل هذه الشروط، ونطلب موافقتك من جديد عند أي تغيير مهم. تخضع الشروط للقانون التونسي.',
   ],
 ];
-function compactContact() {
-  const b = contactBox();
-  b.style.cssText = 'margin-top:0;padding:8px';
-  const h = b.querySelector('h2');
-  if (h) h.style.cssText = 'font-size:.95rem;margin:0 0 6px';
-  return b;
-}
 function termsRow() {
   const c = el('input', { type: 'checkbox', checked: agreed });
   const row = el(
@@ -8042,7 +8035,6 @@ function guestPage() {
       ),
       termsRow(),
       trustedBox(),
-      compactContact(),
       faqBox,
     ];
   }
