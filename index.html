@@ -5133,6 +5133,8 @@ async function sync(p, old) {
     await db
       .doc('track/' + p.code)
       .set({
+        ...(p.doneAt ? { doneAt: p.doneAt } : {}),
+        ...(p.guest ? { g: 1 } : {}),
         status: p.status,
         k: kind(p),
         delegation: p.delegation || '',
@@ -5147,6 +5149,7 @@ async function sync(p, old) {
     await db
       .doc('track/' + p.id)
       .set({
+        ...(p.doneAt ? { doneAt: p.doneAt } : {}),
         status: p.status,
         k: kind(p),
         delegation: p.delegation || '',
@@ -6377,6 +6380,11 @@ const TK = {
   6: '🛵 تم تعيين موزع',
   9: '🗓️ تم التأجيل',
 };
+/* طرود الأفراد: بعد القرار النهائي (توصيل/إلغاء/حذف) تبقى 10 أيام ثم تختفي */
+const guestExpired = (v) =>
+  !!v &&
+  (v.removed || [1, 2, 4, 5, 10].includes(v.k ?? v.status)) &&
+  Date.now() - (v.doneAt || v.at) > 10 * 864e5;
 function trackText(v) {
   const open = [0, 3, 6].includes(v.k),
     c = +v.contact || 0;
@@ -6411,7 +6419,7 @@ const tCode = el('input', { placeholder: 'EL-XXXXXXXXX', dir: 'ltr' }),
             const d = await getDoc(doc(fs, 'track/' + c));
             if (d.exists()) {
               const x = d.data();
-              v = {
+              if (!(x.g && guestExpired(x))) v = {
                 k: x.k ?? x.status,
                 delegation: x.delegation,
                 contact: x.contact,
@@ -7832,12 +7840,12 @@ async function findMine() {
   fOut.textContent = 'جارٍ البحث…';
   try {
     const l = docs(await db.collection('byPhone/' + ph + '/items').get())
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 20);
-    const cards = await Promise.all(
+      .sort((a, b) => b.at - a.at);
+    let cards = await Promise.all(
       l.map(async (x) => {
         const d = await getDoc(doc(fs, 'track/g' + x.id)),
           v = d.exists() ? d.data() : null;
+        if (guestExpired(v)) return null;
         return el(
           'div',
           { className: 'form' },
@@ -7865,6 +7873,7 @@ async function findMine() {
         );
       }),
     );
+    cards = cards.filter(Boolean).slice(0, 20);
     fOut.replaceChildren(
       ...(cards.length
         ? cards
