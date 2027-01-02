@@ -4276,8 +4276,8 @@ function renderStats() {
         'kpis',
         kpi(money(done.reduce((t, p) => t + (+p.cash || 0), 0)), 'كاش من الطرود الموصَلة'),
         kpi(money(cashSplit(l).exec), 'كاش قيد التنفيذ'),
-        kpi(l.filter((p) => p.pay === 'cash').length, 'طرود كاش'),
-        kpi(l.filter((p) => p.pay === 'online').length, 'طرود أونلاين'),
+        kpi(done.filter((p) => p.pay === 'cash').length, 'طرود كاش'),
+        kpi(done.filter((p) => p.pay === 'online').length, 'طرود أونلاين'),
       ),
     ),
     panel(
