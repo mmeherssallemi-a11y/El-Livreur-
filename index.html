@@ -7481,7 +7481,7 @@ function guestFee(from, to) {
   return tierFee((base + hav(a, b)) * DIST.factor);
 }
 function gFromHide(h) {
-  [gFrom.gov, gFrom.dlg, gFrom.addr].forEach((e) => (e.hidden = h));
+  [gFrom.gov, gFrom.dlg, gFrom.addr].forEach((e) => (e.hidden = false)); /* تقعد ظاهرة حتى مع GPS */
 }
 function gFee() {
   const f =
