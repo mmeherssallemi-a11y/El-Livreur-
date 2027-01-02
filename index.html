@@ -6161,16 +6161,12 @@ function advLines(p, line) {
   if (p.payer !== 'المرسل')
     return [
       line('عند المرسل تدفع', money(adv)),
-      line('من الزبون: البضاعة', money(adv)),
-      line('من الزبون: التوصيل', money(fee)),
     ];
   const net = adv - fee;
   return [
     net >= 0
       ? line('عند المرسل تعطي صافي', money(net))
       : line('من المرسل تأخذ صافي', money(-net)),
-    line('ثمن البضاعة', money(adv)),
-    line('التوصيل (على المرسل)', money(fee)),
   ];
 }
 function task(p) {
