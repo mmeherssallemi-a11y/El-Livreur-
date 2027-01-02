@@ -7966,7 +7966,7 @@ function termsRow() {
   );
   const paint = () =>
     (row.style.cssText =
-      'display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding:8px 12px;border-radius:16px;border:2px solid ' +
+      'display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:-8px 0;padding:0 12px;border-radius:12px;border:2px solid ' +
       (termsWarn
         ? '#e5383b;background:rgba(229,56,59,.25);box-shadow:0 0 16px #e5383b'
         : 'transparent'));
@@ -8027,9 +8027,9 @@ function guestPage() {
         el('span', { style: 'font-size:1.7rem', textContent: ico }),
         el('span', { textContent: t }),
       );
-    const features = el('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--card);border:2px solid #fca311;border-radius:14px;padding:8px 4px;margin-bottom:12px;font-size:13px;font-weight:700' },
+    const features = el('div', { style: 'display:flex;justify-content:space-around;align-items:center;gap:4px;white-space:nowrap;background:var(--card);border:2px solid #fca311;border-radius:12px;padding:6px 4px;margin-bottom:10px;font-size:12px;font-weight:700' },
       ...[['💰', 'ثمن واضح'], ['📍', 'تتبّع طردك'], ['🕐', 'اطلب في أي وقت']].map(([i, t]) =>
-        el('div', {}, el('div', { textContent: i, style: 'font-size:22px' }), el('div', { textContent: t }))));
+        el('div', { style: 'display:flex;align-items:center;gap:3px' }, el('span', { textContent: i, style: 'font-size:15px' }), el('span', { textContent: t }))));
     return [
       brand,
       features,
