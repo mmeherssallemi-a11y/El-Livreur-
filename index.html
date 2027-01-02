@@ -5648,6 +5648,18 @@ function renderHome() {
       f.after(attentionPanel());
       f.after(searchBox);
       f.after(...[g, trackBox].filter(Boolean));
+      const add = el('button', {
+        className: 'main',
+        textContent: '➕ طرد جديد',
+        style: 'width:100%;margin:10px 0;min-height:54px;font-size:1.15rem',
+        onclick: () => {
+          page = 'track';
+          trackSub = 'add';
+          render();
+          scrollTo(0, 0);
+        },
+      });
+      f.after(add, homeBox.querySelector('.attn'));
     }
   } catch (e) {}
 }
@@ -5762,10 +5774,49 @@ function ratingPanel() {
     ),
   );
 }
+function nextCard() {
+  const open = session.items.filter((p) => (p.status === 0 || p.status === 3) && p.contact !== 3),
+    p = open.find((x) => x.status === 0) || open[0];
+  if (!p) return '';
+  const tel = (p.phone || '').replace(/\D/g, ''),
+    big = 'flex:1;min-height:52px;display:grid;place-items:center;text-decoration:none';
+  return el(
+    'div',
+    { className: 'panel' },
+    el('small', { textContent: '👉 الطرد الجاي' }),
+    el('h2', { textContent: (p.delegation || '') + ' · ' + (p.item || ''), style: 'margin:6px 0' }),
+    el('div', { className: 'cash', textContent: money((+p.cash || 0) + (+p.fee || 0)) }),
+    el(
+      'div',
+      { style: 'display:flex;gap:8px;margin-top:10px' },
+      tel ? el('a', { className: 'callbtn', style: big, href: 'tel:' + tel, textContent: '📞 اتصال' }) : '',
+      el('a', {
+        className: 'callbtn',
+        style: big,
+        target: '_blank',
+        href:
+          'https://www.google.com/maps/search/?api=1&query=' +
+          encodeURIComponent([p.delegation, p.address, 'تونس'].filter(Boolean).join(', ')),
+        textContent: '🗺️ الخريطة',
+      }),
+      el('button', {
+        className: 'main',
+        style: 'flex:1;min-height:52px',
+        textContent: '▶️ كمّل',
+        onclick: () => {
+          dTab = 'todo';
+          render();
+          scrollTo(0, 0);
+        },
+      }),
+    ),
+  );
+}
 function driverHome() {
   return el(
     'div',
     {},
+    nextCard(),
     el('button', { textContent: '📷 مسح QR', onclick: scanQR }),
     el('button', {
       className: 'main',
@@ -6711,7 +6762,7 @@ function sellerHomeX() {
       el(
         'div',
         {},
-        el('div', { textContent: 'أموالك عند الإدارة (تنتظر الخلاص)' }),
+        el('div', { textContent: '💰 قداش ليك (عند الإدارة)' }),
         el('div', { className: 'big', textContent: pr(hold) }),
         el('small', { textContent: 'عند الموزع (لم تُسلَّم للإدارة بعد): ' + pr(atDrv) }),
       ),
@@ -6748,8 +6799,24 @@ function sellerHome() {
   const rd = session.items
     .filter((p) => p.returned && +p.rfee > 0 && !p.rfeeSettled)
     .reduce((t, p) => t + p.rfee, 0);
+  const top = sellerHomeX();
+  top.splice(
+    1,
+    0,
+    el('button', {
+      className: 'main',
+      textContent: '➕ طرد جديد',
+      style: 'width:100%;margin:10px 0;min-height:54px;font-size:1.15rem',
+      onclick: () => {
+        sPage = 'orders';
+        sSub = 'add';
+        render();
+        scrollTo(0, 0);
+      },
+    }),
+  );
   return [
-    ...sellerHomeX(),
+    ...top,
     ...(rd > 0
       ? [
           el('div', {
@@ -9846,8 +9913,8 @@ function attentionPanel() {
   const g = attentionGroups();
   return el(
     'div',
-    { className: 'panel' },
-    el('h2', { textContent: '⚠️ يلزم انتباه' }),
+    { className: 'panel attn' },
+    el('h2', { textContent: '⚠️ يلزم تدخلك' }),
     ...(g.length
       ? g.map((x) =>
           el(
